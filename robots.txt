@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://jr-septime.com/sitemap.xml
+Sitemap: https://www.jr-septime.com/sitemap.xml
