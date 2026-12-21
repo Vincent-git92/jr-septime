@@ -16,7 +16,7 @@ h1,h2{font-weight:500;font-size:clamp(26px,2.7vw,42px);letter-spacing:-.025em;li
 .liste{display:grid;grid-template-columns:1fr 1fr;gap:28px var(--m);padding:0 var(--m) clamp(56px,8vw,128px)}
 .liste li{border-top:1px solid var(--filet);padding:18px 0 24px}.liste li:last-child{border-bottom:1px solid var(--filet)}
 .liste h3{font-size:16px;font-weight:600;margin-bottom:4px}.liste p{max-width:36em;color:var(--gris)}
-.metiers{padding:clamp(40px,5vw,80px) var(--m) 0}.metiers ul{display:grid;grid-template-columns:repeat(4,1fr);gap:28px var(--m);margin-top:26px}.metiers li{border-top:2px solid var(--encre);padding-top:14px}.metiers h3{font-size:clamp(20px,1.7vw,26px);font-weight:500;letter-spacing:-.02em}.metiers p{margin-top:8px;color:var(--gris);max-width:30em}
+.metiers{padding:clamp(40px,5vw,80px) var(--m) 0}.metiers ul{display:grid;grid-template-columns:repeat(5,1fr);gap:28px var(--m);margin-top:26px}@media(max-width:1200px){.metiers ul{grid-template-columns:repeat(3,1fr)}}.metiers li{border-top:2px solid var(--encre);padding-top:14px}.metiers h3{font-size:clamp(20px,1.7vw,26px);font-weight:500;letter-spacing:-.02em}.metiers p{margin-top:8px;color:var(--gris);max-width:30em}
 .moitie{display:grid;grid-template-columns:1fr 1fr;gap:var(--m);padding:0 var(--m)}.moitie div{display:flex;flex-direction:column;justify-content:flex-end}
 .moitie p{max-width:34em;margin-top:16px}
 .contact{border-top:1px solid var(--filet)}.contact p{margin-bottom:22px}.contact a{display:table;font-size:clamp(22px,2.7vw,42px);letter-spacing:-.025em;line-height:1.4;text-decoration-thickness:1px;text-underline-offset:.16em}
