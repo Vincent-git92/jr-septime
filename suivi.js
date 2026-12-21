@@ -27,7 +27,7 @@
   function choisir(c) { var avant = lire(); noter(c); bandeau.hidden = true; if (c === 'oui') mesurer(); else { effacer(); if (avant === 'oui') location.reload(); } }
   var bandeau = document.createElement('section');
   bandeau.className = 'bandeau'; bandeau.hidden = true; bandeau.setAttribute('aria-label', 'Cookies');
-  bandeau.innerHTML = '<p>' + (fr ? 'Un cookie de mesure m’aide à savoir quelles pages sont lues. Vous décidez.' : 'One measurement cookie helps me see which pages are read. Your call.') + ' <a href="/cookies/">' + (fr ? 'En savoir plus' : 'Read more') + '</a></p><div><button type="button" data-c="non">' + (fr ? 'Refuser' : 'Decline') + '</button><button type="button" data-c="oui">' + (fr ? 'Accepter' : 'Accept') + '</button></div>';
+  bandeau.innerHTML = '<p>' + (fr ? 'Un cookie de mesure montre quelles pages sont lues. Vous décidez.' : 'One measurement cookie shows which pages are read. Your call.') + ' <a href="/cookies/">' + (fr ? 'En savoir plus' : 'Read more') + '</a></p><div><button type="button" data-c="non">' + (fr ? 'Refuser' : 'Decline') + '</button><button type="button" data-c="oui">' + (fr ? 'Accepter' : 'Accept') + '</button></div>';
   bandeau.addEventListener('click', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-c'); if (c) choisir(c); });
   document.body.appendChild(bandeau);
   document.addEventListener('click', function (e) {
