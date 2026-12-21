@@ -74,7 +74,7 @@
     <label for="code">${t('code')}</label><div class="rang"><input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" ${e.message ? 'aria-invalid="true" aria-describedby="err"' : ''}><button class="plein">${t('entrer')}</button></div>
     ${e.message ? `<p id="err" class="erreur" role="alert">${h(e.message)}</p>` : ''}<p class="gris">${t('aide')}<br>${t('essai')}</p></form></main>`;
 
-  const carte = p => `<article class="carte" aria-labelledby="n-${p.ref}"><img src="img/${p.img}.webp" alt="${h(nomP(p))}, ${h(p.coloris[0][0])}" width="800" height="993" loading="lazy">
+  const carte = p => `<article class="carte" aria-labelledby="n-${p.ref}"><img src="img/${p.img}.webp" alt="${h(nomP(p))}, ${h(p.coloris[0][0])}" width="880" height="1100" loading="lazy">
     <div class="tete"><h3 id="n-${p.ref}">${h(nomP(p))}</h3><span class="gris">${p.ref}</span></div>
     <p class="prix"><strong>${euro(p.prix)}</strong> <span class="gris">${t('gros')} ${t('ht')}</span><span class="gris droite">${t('public')} ${euro(p.public)}</span></p>
     <div class="grille" style="--c:${p.tailles.length}"><span></span>${p.tailles.map(s => `<span class="entete-t">${h(taille(s))}</span>`).join('')}

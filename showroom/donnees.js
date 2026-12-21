@@ -2,15 +2,15 @@
 const DEMO = {
   code: 'DEMO',
   boutique: { nom: 'Demo Store', adresse: '1 rue de la Maquette, 75000 Paris', mail: 'buyer@example.com' },
-  minimum: { stock: 300, aw27: 1000 },
+  minimum: { stock: 1000, aw27: 4000 },
   produits: [
-    { ref: 'BP-01', img: 'backpack', nom: ['Rolltop backpack', 'Sac à dos rolltop'], prix: 62, public: 155, tailles: ['18 L', '24 L'], coloris: [['Forest', '#24402f', [14, 9]], ['Black', '#151515', [22, 17]], ['Sand', '#cdbfa5', [6, 0]]] },
-    { ref: 'TB-02', img: 'tote', nom: ['Canvas tote', 'Cabas en toile'], prix: 38, public: 95, tailles: ['One size'], coloris: [['Cobalt', '#1f4ea8', [31]], ['Black', '#151515', [18]]] },
-    { ref: 'CB-03', img: 'crossbody', nom: ['Leather crossbody', 'Sacoche en cuir'], prix: 54, public: 135, tailles: ['One size'], coloris: [['Curry', '#d59a25', [12]], ['Black', '#151515', [27]]] },
-    { ref: 'SG-04', img: 'sunglasses', nom: ['Acetate sunglasses', 'Lunettes en acétate'], prix: 58, public: 145, tailles: ['48', '50'], coloris: [['Black, green lens', '#1b1b1b', [16, 11]], ['Tortoise', '#6b4423', [8, 5]]] },
-    { ref: 'WA-05', img: 'watch', nom: ['Field watch 38 mm', 'Montre 38 mm'], prix: 84, public: 210, tailles: ['One size'], coloris: [['Steel, black strap', '#b9b9b6', [19]], ['Steel, tan strap', '#b08055', [7]]] },
-    { ref: 'JK-06', img: 'jacket', nom: ['Zip work jacket', 'Veste zippée'], prix: 92, public: 230, tailles: ['S', 'M', 'L', 'XL'], coloris: [['Rust', '#a8481f', [4, 9, 8, 3]], ['Navy', '#1d2740', [6, 12, 10, 5]]] },
-    { ref: 'SN-07', img: 'sneaker', nom: ['Gum sole sneaker', 'Basket semelle gomme'], prix: 71, public: 175, tailles: ['40', '41', '42', '43', '44', '45'], coloris: [['Off-white', '#eeeae0', [3, 6, 9, 9, 6, 2]]] },
-    { ref: 'CP-08', img: 'cap', nom: ['Five-panel cap', 'Casquette cinq pans'], prix: 19, public: 48, tailles: ['One size'], coloris: [['Ecru', '#e3dac6', [40]], ['Olive', '#5b5a3a', [25]]] }
+    { ref: 'CO-01', img: 'coat', nom: ['Wool coat', 'Manteau en laine'], prix: 390, public: 1050, tailles: ['46', '48', '50', '52'], coloris: [['Charcoal', '#2b2c2f', [3, 6, 5, 2]], ['Black', '#111111', [2, 4, 4, 0]]] },
+    { ref: 'KN-02', img: 'knit', nom: ['Cashmere crewneck', 'Pull en cachemire'], prix: 148, public: 395, tailles: ['S', 'M', 'L', 'XL'], coloris: [['Ecru', '#ece4d2', [8, 12, 9, 4]], ['Charcoal', '#2b2c2f', [5, 9, 7, 3]]] },
+    { ref: 'SH-03', img: 'shirt', nom: ['Poplin shirt', 'Chemise en popeline'], prix: 82, public: 220, tailles: ['S', 'M', 'L', 'XL'], coloris: [['White', '#ffffff', [10, 14, 12, 6]], ['Black', '#111111', [6, 9, 8, 0]]] },
+    { ref: 'TR-04', img: 'trouser', nom: ['Flannel trousers', 'Pantalon en flanelle'], prix: 124, public: 330, tailles: ['46', '48', '50', '52'], coloris: [['Grey', '#85868a', [5, 8, 7, 3]], ['Black', '#111111', [4, 7, 6, 2]]] },
+    { ref: 'BL-05', img: 'blouson', nom: ['Wool blouson', 'Blouson en laine'], prix: 215, public: 575, tailles: ['46', '48', '50', '52'], coloris: [['Black', '#111111', [3, 7, 6, 2]], ['Navy', '#1c2233', [2, 5, 5, 0]]] },
+    { ref: 'DB-06', img: 'derby', nom: ['Leather derby', 'Derby en cuir'], prix: 178, public: 475, tailles: ['40', '41', '42', '43', '44', '45'], coloris: [['Black', '#111111', [2, 5, 8, 8, 5, 1]]] },
+    { ref: 'TS-07', img: 'tee', nom: ['Heavy T-shirt', 'T-shirt épais'], prix: 36, public: 95, tailles: ['S', 'M', 'L', 'XL'], coloris: [['Washed black', '#2c2c2e', [18, 26, 22, 11]], ['White', '#ffffff', [20, 28, 24, 12]]] },
+    { ref: 'SC-08', img: 'scarf', nom: ['Cashmere scarf', 'Écharpe en cachemire'], prix: 68, public: 180, tailles: ['One size'], coloris: [['Stone grey', '#85847f', [21]], ['Black', '#111111', [16]]] }
   ]
 };
