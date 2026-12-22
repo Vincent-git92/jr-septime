@@ -32,17 +32,8 @@ $('#portant').innerHTML = PIECES.map(p => `<li><button type="button" data-ref="$
 piece(); bon();
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.teinte) return teinte(b);
   if (d.ref) { ref = d.ref; col = 0; piece(); }
   else if (d.col) { col = +d.col; piece(); $(`[data-col="${col}"]`).focus(); }
   else if (d.k) { const v = Math.max(0, Math.min(999, (q[d.k] || 0) + +d.d)); if (v) q[d.k] = v; else delete q[d.k]; piece(); bon(); garder(); const f = $(`[data-k="${d.k}"][data-d="${d.d}"]`); (f.disabled ? $(`[data-k="${d.k}"][data-d="1"]`) : f).focus({ preventScroll: true }); }
 });
 $('#versbon')?.addEventListener('click', garder);
-
-/* la couleur du rideau */
-function teinte(b) {
-  const pic = $('.demo picture'), petit = matchMedia('(max-width:760px)').matches, f = `/img/wholesale/${petit ? 'demo-m' : 'demo'}-${b.dataset.teinte}.webp`, i = new Image();
-  document.querySelectorAll('[data-teinte]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  document.querySelectorAll('[data-demo]').forEach(a => { const u = new URL(a.href); b.dataset.hexa ? u.searchParams.set('wall', b.dataset.hexa) : u.searchParams.delete('wall'); a.href = u.pathname + u.search; });
-  i.className = 'fondu'; i.alt = ''; i.onload = () => { if (b.getAttribute('aria-pressed') !== 'true') return; pic.after(i); i.getBoundingClientRect(); i.classList.add('la'); setTimeout(() => { pic.querySelector('source').srcset = `/img/wholesale/demo-m-${b.dataset.teinte}.webp`; const g = pic.querySelector('img'); g.src = `/img/wholesale/demo-${b.dataset.teinte}.webp`; (g.decode ? g.decode() : Promise.resolve()).catch(() => {}).then(() => i.remove()); }, 480); }; i.src = f;
-}
