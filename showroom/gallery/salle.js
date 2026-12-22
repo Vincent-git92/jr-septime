@@ -1,14 +1,13 @@
-/* La salle : lumière précalculée (lumiere.bin), soleil en direct, portant, pièces en volume à partir de leur photo. */
+/* La salle : un décor (decors.js), le soleil en direct, le portant, les pièces en volume à partir de leur photo. */
 import * as THREE from 'three';
-import { Reflector } from './lib/Reflector.js';
+import { construire, PLANS } from './decors.js';
 
-const S = { x: 5, h: 4.4, z0: -4.2, z1: 7.6 }, FEN = [-2.3, .9, 4.1].map(z => [z - .85, z + .85, .45, 3.75]);
-const SOLEIL = new THREE.Vector3(.80, -.47, -.30).normalize(), RAIL = { y: 1.86, z: -1.5 }, SCENE = new THREE.Vector3(0, 1.98, 1.5);
+const S = PLANS.galerie.S, UN = [1, 1, 1], RAIL = { y: 1.86, z: -1.5 }, SCENE = new THREE.Vector3(0, 1.98, 1.5);
 const lisse = t => t * t * (3 - 2 * t), borne = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const vers = (a, b, l, dt) => b + (a - b) * Math.exp(-l * dt);
 
 const top = n => { try { performance.mark('g-' + n); } catch { /* sans importance */ } };
-export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, surChoix, surSurvol, surZoom, zone }) {
+export async function creerSalle({ toile, decor, marque, mur, encre, pieces, reduit, surChoix, surSurvol, surZoom, zone }) {
   const petit = matchMedia('(pointer: coarse)').matches;
   const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'high-performance' });
   rendu.toneMapping = THREE.NeutralToneMapping; rendu.toneMappingExposure = 1.0;
@@ -21,78 +20,47 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
   const image = u => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => non(new Error(u)); i.src = u; });
   const texture = async (u, srgb = true) => { const t = new THREE.Texture(await image(u)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true; return t; };
   const carreau = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-  const json = u => fetch(u).then(r => r.json());
+  const json = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
 
-  /* ---------- lumière précalculée ---------- */
-  const [plan, brut, mes] = await Promise.all([json('lumiere.json'), fetch('lumiere.bin').then(r => r.arrayBuffer()), json('mesures.json')]);
-  const oct = new Uint8Array(brut), cartes = {};
-  for (const [k, [w, h, o]] of Object.entries(plan.cartes)) {
-    const d = new Uint16Array(w * h * 4), un = THREE.DataUtils.toHalfFloat(1);
-    for (let i = 0; i < w * h; i++) { for (let c = 0; c < 3; c++) d[i * 4 + c] = THREE.DataUtils.toHalfFloat((oct[o + i * 3 + c] / 255) ** 2 * plan.max); d[i * 4 + 3] = un; }
-    const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.channel = 1; t.needsUpdate = true; cartes[k] = t;
-  }
-  const uvLum = (g, k) => { const p = g.attributes.position, a = new Float32Array(p.count * 2), L = S.z1 - S.z0; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); a[i * 2] = k === 'gauche' || k === 'droite' ? (z - S.z0) / L : (x + S.x) / (2 * S.x); a[i * 2 + 1] = k === 'sol' || k === 'plaf' ? (z - S.z0) / L : y / S.h; } g.setAttribute('uv1', new THREE.BufferAttribute(a, 2)); return g; };
-
+  const mes = await json('mesures.json');
   // enduit : une variation très faible, pour que les murs ne soient pas lisses comme du plastique
-  const enduit = (() => { const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), d = x.createImageData(n, n), g = r => { const a = Array.from({ length: r * r }, Math.random); return (u, v) => { u *= r; v *= r; const i = u | 0, j = v | 0, f = lisse(u - i), h = lisse(v - j), q = (m, o) => a[(o % r) * r + m % r]; return mix(mix(q(i, j), q(i + 1, j), f), mix(q(i, j + 1), q(i + 1, j + 1), f), h); }; }, o = [[4, .5], [11, .3], [37, .2], [96, .25]].map(([r, k]) => [g(r), k]);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0; for (const [f, k] of o) v += f(i / n, j / n) * k; v = 246 + (v - .62) * 16; const p = (j * n + i) * 4; d.data[p] = d.data[p + 1] = d.data[p + 2] = v; d.data[p + 3] = 255; } x.putImageData(d, 0, 0);
-    const t = carreau(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; })();
-  const paroi = (k, col, rep = [1, 1], map = enduit) => { const m = map.clone(); m.repeat.set(...rep); m.needsUpdate = true; return new THREE.MeshStandardMaterial({ color: col, map: m, roughness: 1, lightMap: cartes[k], lightMapIntensity: Math.PI }); };
-  const blanc = new THREE.Color(.83, .82, .80), couleurMur = mur ? new THREE.Color(mur) : blanc;
+  const platre = amp => { const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), d = x.createImageData(n, n), g = r => { const a = Array.from({ length: r * r }, Math.random); return (u, v) => { u *= r; v *= r; const i = u | 0, j = v | 0, f = lisse(u - i), h = lisse(v - j), q = (m, o) => a[(o % r) * r + m % r]; return mix(mix(q(i, j), q(i + 1, j), f), mix(q(i, j + 1), q(i + 1, j + 1), f), h); }; }, o = [[4, .5], [11, .3], [37, .2], [96, .25]].map(([r, k]) => [g(r), k]);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0; for (const [f, k] of o) v += f(i / n, j / n) * k; v = 246 + (v - .62) * amp; const p = (j * n + i) * 4; d.data[p] = d.data[p + 1] = d.data[p + 2] = v; d.data[p + 3] = 255; } x.putImageData(d, 0, 0);
+    const t = carreau(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; }, enduit = platre(16), lisseMur = platre(5);
   const poser = (g, m, ombre = [false, true]) => { const o = new THREE.Mesh(g, m); o.castShadow = ombre[0]; o.receiveShadow = ombre[1]; scene.add(o); return o; };
-  const L = S.z1 - S.z0, zc = (S.z1 + S.z0) / 2;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), aEclairer = new Set(), outils = { rendu, texture, carreau, enduit, lisseMur, json, petit };
 
-  const texSol = carreau(await texture('matieres/sol.webp')), ds = mes.sol.d, matSol = paroi('sol', new THREE.Color(.40 / ds[0], .39 / ds[1], .37 / ds[2]), [2 * S.x / 4, L / 4], texSol); matSol.roughness = .75;
-  poser(uvLum(new THREE.PlaneGeometry(2 * S.x, L).rotateX(-Math.PI / 2).translate(0, 0, zc), 'sol'), matSol);
-  poser(uvLum(new THREE.PlaneGeometry(2 * S.x, L - .48).rotateX(Math.PI / 2).translate(0, S.h, zc + .24), 'plaf'), paroi('plaf', new THREE.Color(.84, .84, .83), [4, 4]));
-  poser(uvLum(new THREE.PlaneGeometry(2 * S.x, S.h).translate(0, S.h / 2, S.z0), 'fond'), paroi('fond', couleurMur, [4, 2]));
-  poser(uvLum(new THREE.PlaneGeometry(2 * S.x, S.h).rotateY(Math.PI).translate(0, S.h / 2, S.z1), 'avant'), paroi('avant', blanc, [4, 2]));
-  poser(uvLum(new THREE.PlaneGeometry(L, S.h).rotateY(-Math.PI / 2).translate(S.x, S.h / 2, zc), 'droite'), paroi('droite', blanc, [4, 2]));
-  { const f = new THREE.Shape([[S.z0, 0], [S.z1, 0], [S.z1, S.h], [S.z0, S.h]].map(p => new THREE.Vector2(...p))); for (const [a, b, c, d] of FEN) f.holes.push(new THREE.Path([[a, c], [a, d], [b, d], [b, c]].map(p => new THREE.Vector2(...p))));
-    const g = new THREE.ExtrudeGeometry(f, { depth: .28, bevelEnabled: false }).applyMatrix4(new THREE.Matrix4().set(0, 0, -1, -S.x, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1));
-    const m = paroi('gauche', blanc, [.35, .35]); m.shadowSide = THREE.DoubleSide; poser(uvLum(g, 'gauche'), m, [true, true]); }
-  const ciel = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.32, 1.42) });
-  poser(new THREE.PlaneGeometry(L * 2, 9).rotateY(Math.PI / 2).translate(-7.5, 2, zc), ciel, [false, false]);
-  poser(new THREE.PlaneGeometry(2 * S.x, .48).rotateX(Math.PI / 2).translate(0, S.h + .001, S.z0 + .24), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.55, 1.6) }), [false, false]);
-  // le soleil n'entre que par les fenêtres : toit et retours de mur, visibles seulement pour l'ombre
-  { const m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); for (const [w, h, d, x, y, z] of [[11.2, .3, 18, 0, S.h + .17, zc], [.3, 7, 5, -S.x - .2, 2, S.z0 - 2.5], [.3, 7, 5, -S.x - .2, 2, S.z1 + 2.5]]) poser(new THREE.BoxGeometry(w, h, d).translate(x, y, z), m, [true, false]); }
-  const acier = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, metalness: .85, roughness: .38 });
-  for (const [a, b, c, d] of FEN) { const x = -S.x - .2, z = (a + b) / 2, y = (c + d) / 2; for (const [w, h, py, pz] of [[.03, d - c, y, a + .015], [.03, d - c, y, b - .015], [.022, d - c, y, z], [b - a, .03, c + .015, z], [b - a, .03, d - .015, z], [b - a, .022, 1.55, z], [b - a, .022, 2.65, z]]) poser(new THREE.BoxGeometry(.045, h, w).translate(x, py, pz), acier, [true, false]); }
-
-  top('murs');
-  let nom;
-  /* ---------- nom de la marque, image de campagne ---------- */
-  await document.fonts.load('600 100px "Instrument Sans"');
-  { const c = document.createElement('canvas'), W = 4096, H = 1280; c.width = W; c.height = H; const x = c.getContext('2d'); let t = 1040; const pol = () => { x.font = `600 ${t}px "Instrument Sans", Helvetica, sans-serif`; if ('letterSpacing' in x) x.letterSpacing = `${-t * .052}px`; }; pol(); while (x.measureText(marque).width > W - 80 && t > 80) { t -= 12; pol(); }
-    x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.fillText(marque, W / 2 - t * .026, H * .72);
-    const m = new THREE.CanvasTexture(c); m.anisotropy = aniso; const o = nom = poser(new THREE.PlaneGeometry(7.2, 7.2 * H / W), new THREE.MeshBasicMaterial({ color: new THREE.Color(encre || '#101010'), alphaMap: m, transparent: true, depthWrite: false }), [false, false]); o.position.set(-.1, 3.02, S.z0 + .012); o.renderOrder = 1; }
-  { const t = await texture('pieces/campagne.webp'), l = 1.95, h = l * t.image.height / t.image.width, y = 1.95, z = 1.35; const g = uvLum(new THREE.PlaneGeometry(l, h).rotateY(-Math.PI / 2).translate(S.x - .045, y, z), 'droite');
-    poser(g, new THREE.MeshStandardMaterial({ map: t, roughness: .8, lightMap: cartes.droite, lightMapIntensity: Math.PI * 1.08 })); poser(new THREE.BoxGeometry(.044, h, l).translate(S.x - .022, y, z), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x9a9894, emissiveIntensity: .7 }), [false, false]); }
-
-  /* ---------- soleil et reflets de la salle ---------- */
-  const soleil = new THREE.DirectionalLight(new THREE.Color(1, .93, .82), 17); soleil.position.copy(SOLEIL).multiplyScalar(-14).add(new THREE.Vector3(-1, 1, 0)); soleil.target.position.set(-1, 1, 0); scene.add(soleil, soleil.target);
+  /* ---------- soleil, portant, socle : ils restent, le décor change autour ---------- */
+  const soleil = new THREE.DirectionalLight(new THREE.Color(1, .93, .82), 17); soleil.target.position.set(-1, 1, 0); scene.add(soleil, soleil.target);
   soleil.castShadow = true; soleil.shadow.mapSize.set(petit ? 2048 : 4096, petit ? 2048 : 4096); Object.assign(soleil.shadow.camera, { left: -9, right: 9, top: 8.5, bottom: -7, near: 1, far: 26 }); soleil.shadow.bias = -.0004; soleil.shadow.normalBias = .012; soleil.shadow.radius = 2.2;
-  const pmrem = new THREE.PMREMGenerator(rendu); rendu.shadowMap.needsUpdate = true;
-  const env = pmrem.fromScene(scene, .015, .05, 30, { position: new THREE.Vector3(0, 1.35, .6) }).texture; pmrem.dispose(); acier.envMap = env; acier.needsUpdate = true;
-
-  top('soleil');
-  /* ---------- sol poli ---------- */
-  const miroir = new Reflector(new THREE.PlaneGeometry(2 * S.x, L), { textureWidth: 512, textureHeight: 512, multisample: 0, clipBias: .002, shader: { name: 'sol', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
-    vertexShader: 'uniform mat4 textureMatrix; varying vec4 vU; varying vec3 vP; void main(){ vU = textureMatrix * vec4(position,1.); vec4 w = modelMatrix * vec4(position,1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec4 vU; varying vec3 vP;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
-      void main(){ vec2 u = vU.xy / vU.w; vec3 c = vec3(0.); float s = 0., a = h(gl_FragCoord.xy) * 6.283; for (int i = 0; i < 9; i++) { float r = sqrt((float(i) + .5) / 9.), t = a + float(i) * 2.4; vec2 o = vec2(cos(t) * .010, sin(t) * .022) * r; float w = 1. - r * .6; c += min(textureLod(tDiffuse, u + o, 1.6).rgb, vec3(3.)) * w; s += w; }
-        c /= s; vec3 v = normalize(cameraPosition - vP); float f = .05 + .62 * pow(1. - max(v.y, 0.), 4.2); gl_FragColor = vec4(c, f);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }` } });
-  miroir.rotateX(-Math.PI / 2); miroir.position.set(0, .002, zc); miroir.material.transparent = true; miroir.material.depthWrite = false; miroir.renderOrder = 2; { const t = miroir.getRenderTarget().texture; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; } scene.add(miroir);
-
-  /* ---------- portant et socle ---------- */
-  const tube = (a, b, r) => { const v = new THREE.Vector3().subVectors(b, a), g = new THREE.CylinderGeometry(r, r, v.length(), 20); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize())); g.translate(...a.clone().add(b).multiplyScalar(.5).toArray()); return poser(g, acier, [true, false]); };
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), g0 = -2.95, g1 = 2.42;
+  const acier = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, metalness: .85, roughness: .38 }); aEclairer.add(acier);
+  const tube = (a, b, r) => { const v = new THREE.Vector3().subVectors(b, a), g = new THREE.CylinderGeometry(r, r, v.length(), 20); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize())); g.translate(...a.clone().add(b).multiplyScalar(.5).toArray()); return poser(g, acier, [true, false]); }, g0 = -2.95, g1 = 2.42;
   tube(V(g0 - .1, RAIL.y, RAIL.z), V(g1 + .1, RAIL.y, RAIL.z), .0125); for (const x of [g0, g1]) { tube(V(x, 0, RAIL.z), V(x, RAIL.y, RAIL.z), .0125); tube(V(x, .012, RAIL.z - .28), V(x, .012, RAIL.z + .28), .0125); }
-  poser(new THREE.BoxGeometry(.48, .92, .44).translate(3.59, .46, RAIL.z), new THREE.MeshStandardMaterial({ color: blanc, map: enduit, roughness: 1, envMap: env }), [true, true]);
+  const socle = poser(new THREE.BoxGeometry(.48, .92, .44).translate(3.59, .46, RAIL.z), acier, [true, true]);
+
+  /* ---------- décor ---------- */
+  let D = null, nom = null, env = null, envMur = null, largeurNom = 1, passage = 0; const objets = [], clair = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
+  // deux reflets : le vrai pour le décor, un neutre pour les vêtements, qui gardent leur couleur exacte devant un mur bleu ou rouge
+  const reflets = () => { const vu = [...objets.map(o => o.groupe), D.miroir, ...(nom ? [nom] : [])], av = vu.map(o => o.visible), pm = new THREE.PMREMGenerator(rendu), prendre = () => pm.fromScene(scene, .015, .05, 30, { position: V(0, 1.35, .6) }); vu.forEach(o => { o.visible = false; }); rendu.shadowMap.needsUpdate = true;
+    const vrai = prendre(), gris = D.neutre || new THREE.Color(.8, .79, .77), garde = D.murs.map(m => m.color.clone()); D.murs.forEach(m => m.color.copy(gris).multiplyScalar(m.userData.k || 1)); const neutre = prendre(); D.murs.forEach((m, a) => m.color.copy(garde[a])); pm.dispose(); vu.forEach((o, a) => { o.visible = av[a]; });
+    env?.dispose(); envMur?.dispose(); env = neutre; envMur = vrai; for (const m of aEclairer) { m.envMap = env.texture; m.needsUpdate = true; } for (const m of D.aEnv) { m.envMap = envMur.texture; m.needsUpdate = true; } };
+  await document.fonts.load('600 100px "Instrument Sans"');
+  const lettres = async () => {
+    const c = document.createElement('canvas'), W = petit ? 2048 : 4096, H = W * .3125, x = c.getContext('2d'), u = W / 4096; c.width = W; c.height = H; let t = 1040 * u; const pol = () => { x.font = `600 ${t}px "Instrument Sans", Helvetica, sans-serif`; if ('letterSpacing' in x) x.letterSpacing = `${-t * .052}px`; }; pol(); while (x.measureText(marque).width > W - 80 * u && t > 80 * u) { t -= 12 * u; pol(); }
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.fillText(marque, W / 2 - t * .026, H * .72); const p = D.nomEn;
+    x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); if (p.peint) { const i = await image(p.peint), l = W * p.tuile[0] / 7.2, h = l * i.height / i.width; x.globalCompositeOperation = 'multiply'; for (let a = 0; a < W; a += l) for (let b = 0; b < H; b += h) x.drawImage(i, a, b, l + 1, h + 1); }
+    const m = new THREE.CanvasTexture(c); m.anisotropy = aniso; if (nom) { nom.material.alphaMap?.dispose(); nom.material.dispose(); nom.geometry.dispose(); scene.remove(nom); }
+    nom = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ alphaMap: m, transparent: true, depthWrite: false, roughness: 1, lightMap: D.cartes.fond, lightMapIntensity: Math.PI })); nom.receiveShadow = true; nom.renderOrder = 1; nom.userData.ratio = H / W; scene.add(nom); placer();
+  };
+  const placer = () => { if (!nom) return; const l = 7.2 * Math.min(D.nomEn.k, largeurNom); nom.geometry.dispose(); nom.geometry = D.uvLum(new THREE.PlaneGeometry(l, l * nom.userData.ratio).translate(-.1 * D.nomEn.k, D.nomEn.y, S.z0 + .012), 'fond'); };
+  const couleurs = () => { const c = mur ? new THREE.Color(mur) : D.defaut; for (const m of D.murs) m.color.copy(c).multiplyScalar(m.userData.k || 1); if (!D.fond) scene.background.copy(c).multiplyScalar(.42); nom.material.color.set(encre || (clair(c) < .22 ? '#f4f1ea' : '#101010')); };
+  const poserDecor = async n => {
+    const jeton = ++passage, nv = await construire(n, outils), so = await nv.socle(); if (jeton !== passage) { nv.jeter(); return false; }
+    if (D) { scene.remove(D.groupe); D.jeter(); if (socle.material !== acier) socle.material.dispose(); } D = nv; scene.add(D.groupe); scene.background = D.fond || new THREE.Color(); Object.assign(socle, { material: so }); if (!D.aEnv.includes(so)) D.aEnv.push(so);
+    acier.color.set(D.barre.color); acier.metalness = D.barre.metalness; acier.roughness = D.barre.roughness; soleil.intensity = D.plan.force; soleil.color.setRGB(...(D.plan.teinte || [1, .93, .82])); soleil.position.set(...D.plan.soleil).normalize().multiplyScalar(-14).add(V(-1, 1, 0)); rendu.toneMappingExposure = D.pose;
+    await lettres(); couleurs(); reflets(); return true;
+  };
+  await poserDecor(decor); top('decor');
 
   /* ---------- pièces ---------- */
   const lire = async u => { const i = await image(u), c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: x.getImageData(0, 0, i.width, i.height).data }; };
@@ -100,7 +68,7 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
   const regle = (l, cuir) => (cuir ? [.95, 2.6] : l < .06 ? [1.6, 4.6] : l < .3 ? [1.35, 2.2] : [1.12, 1.35]);
   const lum = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
   const crochet = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -.17, -.006), V(0, -.075, 0), V(0, -.035, .012), V(0, -.004, .021), V(0, .018, .006), V(0, .012, -.015), V(0, -.008, -.02)]), 40, .0022, 8);
-  let px = -2.62; const objets = [];
+  let px = -2.62;
   async function piece(p, i) {
     const [t, h, mat] = await Promise.all([texture(`pieces/${p.img}.webp`), lire(`pieces/${p.img}-h.png`), texture(`matieres/${p.img}.webp`)]); carreau(mat); const M = mes[p.img], l = p.m * M.w / M.h, y0 = p.socle ? p.m : -.115;
     const nx = p.socle ? 120 : petit ? 80 : 104, ny = Math.round(nx * p.m / l * (p.socle ? 1.2 : .8)), H = (u, v) => { const x = borne(u * h.w - .5, 0, h.w - 1.001), y = borne(v * h.h - .5, 0, h.h - 1.001), a = x | 0, b = y | 0, f = x - a, g = y - b, q = (m, n) => h.d[(n * h.w + m) * 4]; return (q(a, b) * (1 - f) * (1 - g) + q(a + 1, b) * f * (1 - g) + q(a, b + 1) * (1 - f) * g + q(a + 1, b + 1) * f * g) / 255; };
@@ -109,7 +77,7 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; };
     const commun = { uDet: { value: mat }, uDetMoy: { value: new THREE.Vector3(...M.d) }, uTuile: { value: p.tuile }, uGrain: { value: p.grain }, uTemps: { value: 0 }, uPhase: { value: i * 1.7 }, uElan: { value: new THREE.Vector2() }, uHaut: { value: y0 }, uLong: { value: p.m }, uVent: { value: p.socle || reduit ? 0 : 1 }, uTeinte: { value: new THREE.Color() }, uT: { value: 0 }, uGamma: { value: 1 }, uMoy: { value: new THREE.Vector3(...M.m) } };
     const lm = lum(M.m), sombre = lm < .06, [eclat, lampe0] = regle(lm, p.cuir);
-    const matiere = dos => { const m = new THREE.MeshPhysicalMaterial({ map: t, alphaTest: .5, alphaToCoverage: true, roughness: p.cuir ? .42 : .92, sheen: p.cuir ? 0 : sombre ? .16 : .12, sheenRoughness: .55, sheenColor: new THREE.Color(.9, .9, .92), envMap: env, envMapIntensity: eclat });
+    const matiere = dos => { const m = new THREE.MeshPhysicalMaterial({ map: t, alphaTest: .5, alphaToCoverage: true, roughness: p.cuir ? .42 : .92, sheen: p.cuir ? 0 : sombre ? .16 : .12, sheenRoughness: .55, sheenColor: new THREE.Color(.9, .9, .92), envMap: env.texture, envMapIntensity: eclat }); aEclairer.add(m);
       m.onBeforeCompile = s => { Object.assign(s.uniforms, commun, { uDos: { value: dos } });
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTemps,uPhase,uHaut,uLong,uVent,uTuile; uniform vec2 uElan; varying vec2 vDet; varying vec3 vTx,vTy;').replace('#include <begin_vertex>', `vec3 transformed = position; float bas = clamp((uHaut - position.y) / uLong, 0., 1.); bas *= bas;
           transformed.z += bas * (sin(uTemps * .8 + uPhase + position.x * 4.) * .0045 * uVent + uElan.y); transformed.x += bas * (sin(uTemps * .6 + uPhase * 1.7 + position.y * 2.) * .003 * uVent + uElan.x);
@@ -126,7 +94,7 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
   const pret = await Promise.all(pieces.map(piece));
   pret.forEach(o => { if (o.p.socle) { o.base = V(3.59, .925, RAIL.z + .02); o.rot = -.42; } else { o.base = V(px + o.l / 2, RAIL.y, RAIL.z); o.rot = [.34, .28, .3, .24, .3, .36, .3][o.i] ?? .3; px += o.l + .16; } o.t = 0; o.but = 0; o.avance = 0; o.ry = 0; o.vy = 0; o.rx = 0; o.groupe.position.copy(o.base); o.groupe.rotation.y = o.rot; scene.add(o.groupe); objets.push(o); });
 
-  top('pieces');
+  top('pieces'); reflets();
   /* ---------- lampe d'inspection ---------- */
   const lampe = new THREE.PointLight(0xfff4e6, 0, 0, 2); scene.add(lampe);
 
@@ -134,10 +102,10 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
   const haut = innerHeight > innerWidth, z0 = haut ? 7.1 : reduit ? 5.6 : 5.2, x0 = haut ? -.25 : .25;
   const v = { x: x0, z: haut ? 7.3 : 7.1, lacet: 0, tangage: 0 }, b = { x: x0, z: z0, z0, lacet: 0, tangage: 0 }, ray = new THREE.Raycaster(), pt = new THREE.Vector2(), souris = { x: 0, y: 0, la: false, t: 0 };
   let choix = null, k = 0, zoom = 0, zoomBut = 0, survol = null, l0 = 1, h0 = 1, marche = {}, arret = false; const F = V(0, 0, 0), Fb = V(0, 0, 0);
-  const cadrer = () => { l0 = toile.clientWidth || 1; h0 = toile.clientHeight || 1; rendu.setSize(l0, h0, false); cam.aspect = l0 / h0; const lv = 2 * (b.z0 - S.z0) * Math.tan(THREE.MathUtils.degToRad(fovSalle()) / 2) * cam.aspect; nom.scale.setScalar(Math.min(1, lv * .94 / 7.2)); miroir.getRenderTarget().setSize(Math.round(Math.min(900, l0 * .6)), Math.round(Math.min(900, l0 * .6) / cam.aspect)); };
-  const fovSalle = () => borne(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(62) / 2) / cam.aspect) * 180 / Math.PI, 38, 66);
+  const cadrer = () => { l0 = toile.clientWidth || 1; h0 = toile.clientHeight || 1; rendu.setSize(l0, h0, false); cam.aspect = l0 / h0; const lv = 2 * (b.z0 - S.z0) * Math.tan(THREE.MathUtils.degToRad(fovSalle()) / 2) * cam.aspect; largeurNom = Math.min(1, lv * .94 / 7.2); placer(); D.miroir.getRenderTarget().setSize(Math.round(Math.min(900, l0 * .6)), Math.round(Math.min(900, l0 * .6) / cam.aspect)); };
+  const fovSalle = () => borne(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(D.champ) / 2) / cam.aspect) * 180 / Math.PI, 38, 66);
   const viser = (x, y, quoi) => { pt.set(x / l0 * 2 - 1, 1 - y / h0 * 2); ray.setFromCamera(pt, cam); return ray.intersectObjects(quoi, false)[0]; };
-  const tout = objets.flatMap(o => o.corps), sol = scene.children.find(o => o.material === matSol);
+  const tout = objets.flatMap(o => o.corps);
   const surPiece = (x, y) => { const c = viser(x, y, choix ? choix.corps : tout); return c && c.uv && c.object.userData.i !== undefined && choisiAlpha(objets[c.object.userData.i], c.uv) ? { o: objets[c.object.userData.i], c } : null; };
   const choisiAlpha = (o, uv) => o.h(uv.x, 1 - uv.y) > .02;
   const libre = () => { const z = zone(); return { cx: (z.x0 + z.x1) / 2, cy: (z.y0 + z.y1) / 2, l: Math.max(80, z.x1 - z.x0), h: Math.max(80, z.y1 - z.y0) }; };
@@ -156,7 +124,7 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
   const lacher = e => { const a = ptr.get(e.pointerId); ptr.delete(e.pointerId); ecart = 0; if (!ptr.size) toile.classList.remove('tient'); if (!a || e.type !== 'pointerup' || !depart || depart.bouge) return; depart = null;
     const s = surPiece(e.offsetX, e.offsetY);
     if (choix) { if (s) { if (zoomBut > .4) zoomBut = 0; else { viserMatiere(s.c); zoomBut = .8; } surZoom(zoomBut > .4); } else surChoix(null); return; }
-    if (s) return surChoix(s.o.p); const c = viser(e.offsetX, e.offsetY, [sol]); if (c) { b.x = borne(c.point.x, -3.9, 3.9); b.z = borne(c.point.z + 1.6, .6, 7.1); } };
+    if (s) return surChoix(s.o.p); const c = viser(e.offsetX, e.offsetY, [D.sol]); if (c) { b.x = borne(c.point.x, -3.9, 3.9); b.z = borne(c.point.z + 1.6, .6, 7.1); } };
   toile.addEventListener('pointerup', lacher); toile.addEventListener('pointercancel', lacher);
   toile.addEventListener('pointerleave', e => { if (!ptr.size && survol) { survol = null; surSurvol(null); toile.classList.remove('vise'); } if (e.pointerType === 'mouse') souris.la = false; });
   toile.addEventListener('wheel', e => { e.preventDefault(); const d = -e.deltaY * (e.deltaMode ? 20 : 1) * (e.ctrlKey ? 5 : 1); choix ? zoomer(d * .0011, e.offsetX, e.offsetY) : avancer(d * .0045); }, { passive: false });
@@ -165,10 +133,10 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
   const glisser = (x, y) => { const o = choix, n = V(borne(Fb.x + x, -o.l / 2, o.l / 2), borne(Fb.y + y, o.centre.y - o.p.m / 2, o.centre.y + o.p.m / 2), 0); if (o.h(n.x / o.l + .5, (o.centre.y + o.p.m / 2 - n.y) / o.p.m) > .12) Fb.copy(n); };
   const zoomer = (d, x, y) => { if (d > 0 && zoomBut < .75) { const s = surPiece(x, y); if (s) viserMatiere(s.c); } const av = zoomBut > .4; zoomBut = borne(zoomBut + d, 0, 1); if (av !== zoomBut > .4) surZoom(zoomBut > .4); };
   const loin = () => { const o = choix || dernier, z = libre(), t = Math.tan(THREE.MathUtils.degToRad(38) / 2) * 2; return Math.max(o.p.m * 1.22 / (t * z.h / h0), o.l * 1.3 / (t * z.l / h0)); }, distance = () => Math.exp(mix(Math.log(loin()), Math.log(.085), zoom));
-  let dernier = objets[0];
+  let dernier = objets[0]; const voile = document.createElement('canvas'); voile.id = 'voile'; voile.setAttribute('aria-hidden', 'true');
 
   /* ---------- image par image ---------- */
-  const pc = V(), pp = V(), cible = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), mr = new THREE.Matrix4(); let av = performance.now(), lents = 0, dx = 0, dy = 0, bouge = 3;
+  const pc = V(), pp = V(), cible = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), mr = new THREE.Matrix4(); let ox = 0, oy = 0, large = 1, av = performance.now(), lents = 0, dx = 0, dy = 0, bouge = 3;
   function image1(tps) {
     requestAnimationFrame(image1); if (arret || document.hidden) { av = tps; return; }
     const brutDt = (tps - av) / 1000, dt = Math.min(.05, brutDt); av = tps; const s = tps / 1000;
@@ -186,7 +154,7 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
       const tour = reduit ? 0 : lisse(borne((o.t - .12) / .88, 0, 1)) * (vise ? 6.28319 : 0); o.groupe.rotation.set(o.rx * e, mix(o.rot * (1 - o.avance * .55), 0, e) + o.ry + (o.t < 1 ? tour : 0), 0);
       const vx = (o.groupe.position.x - av2) / Math.max(dt, .004), vz = (o.groupe.position.z - az) / Math.max(dt, .004), el = o.commun.uElan.value; if (!o.p.socle && !reduit) { el.x = vers(el.x, borne(-vx * .03, -.09, .09), 5, dt); el.y = vers(el.y, borne(-vz * .03, -.1, .1), 5, dt); }
       o.commun.uTemps.value = s; if (o.t > 0 && o.t < 1 || o.avance > .01 && o.avance < .99 || Math.abs(o.vy) > .0004 || o === choix && ptr.size) actif = true;
-      const loupe = o === choix || o === dernier ? lisse(borne((zoom - .35) / .4, 0, 1)) * k : 0; o.mats.forEach(m => { m.envMapIntensity = o.eclat * mix(mix(1, 1.18, e), o.eclat > 1.5 ? .5 : .62, loupe); });
+      const loupe = o === choix || o === dernier ? lisse(borne((zoom - .35) / .4, 0, 1)) * k : 0; const te = D.plan.etoffe || UN; o.mats.forEach(m => { m.color.setRGB(mix(te[0], 1, loupe), mix(te[1], 1, loupe), mix(te[2], 1, loupe)); m.envMapIntensity = (D.plan.eclat || 1) * o.eclat * mix(mix(1, 1.18, e), o.eclat > 1.5 ? .5 : .62, loupe); });
     }
     if (actif) bouge = 3; if (bouge > 0) { rendu.shadowMap.needsUpdate = true; bouge--; }
 
@@ -196,11 +164,12 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
     F.lerp(Fb, 1 - Math.exp(-9 * dt)); const fx = F.x * (Math.cos(o.ry) < 0 && zoom > .3 ? 1 : 1), surf = o.h(borne(F.x / o.l + .5, 0, 1), borne((o.centre.y + o.p.m / 2 - F.y) / o.p.m, 0, 1)) ** 1.45 * o.p.prof;
     cible.set(mix(0, fx * Math.cos(o.ry), proche), mix(o.centre.y, F.y, proche), surf * proche).add(o.p.socle ? pp.set(SCENE.x, 1.3, SCENE.z) : SCENE);
     pp.set(cible.x, cible.y, cible.z + d); mr.lookAt(pp, cible, cam.up); qb.setFromRotationMatrix(mr);
-    const kk = lisse(k); cam.position.lerpVectors(pc, pp, kk); cam.quaternion.slerpQuaternions(qa, qb, kk); cam.fov = mix(fovSalle(), 38, kk);
-    dx = mix(0, l0 / 2 - z.cx, kk); dy = mix(0, h0 / 2 - z.cy, kk); cam.setViewOffset(l0, h0, dx, dy, l0, h0);
+    const kk = lisse(k); cam.position.lerpVectors(pc, pp, kk); cam.quaternion.slerpQuaternions(qa, qb, kk); cam.fov = mix(fovSalle() * large, 38, kk);
+    const entier = z.l > l0 * .95 && z.h > h0 * .95; ox = vers(ox, entier ? 0 : l0 / 2 - z.cx, reduit ? 60 : 5, dt); oy = vers(oy, entier ? h0 * .032 : h0 / 2 - z.cy, reduit ? 60 : 5, dt); large = vers(large, entier || haut ? 1 : 1.16, reduit ? 60 : 5, dt);
+    dx = mix(ox, l0 / 2 - z.cx, kk); dy = mix(oy, h0 / 2 - z.cy, kk); cam.setViewOffset(l0, h0, dx, dy, l0, h0);
     // la lampe suit la souris et rase la matière : le relief apparaît
     const lo = lisse(borne((zoom - .35) / .4, 0, 1)) * k; if (lo > .01) { const r = d * .55, auto = !souris.la || tps - souris.t > 2600, mx = auto ? Math.cos(s * .7) * .8 : borne((souris.x - z.cx) / (z.l / 2), -1.2, 1.2), my = auto ? Math.sin(s * .9) * .55 : borne((z.cy - souris.y) / (z.h / 2), -1.2, 1.2), hh = d * .2 + .012; lampe.position.set(cible.x + mx * r, cible.y + my * r * .8, cible.z + hh); lampe.intensity = 5.2 * o.lampe * (r * r * .35 + hh * hh) * lo; } else lampe.intensity = 0;
-    miroir.visible = zoom < .55 || k < .5; rendu.render(scene, cam);
+    D.miroir.visible = zoom < .55 || k < .5; rendu.render(scene, cam);
   }
   addEventListener('resize', cadrer); cadrer(); await rendu.compileAsync(scene, cam).catch(() => {}); top('pret'); requestAnimationFrame(t => { av = t; image1(t); });
   const touche = (e, x) => { if (/^Arrow/.test(e.key) && !e.target.closest?.('input,select,textarea,aside,#feuille,#index')) { marche[e.key] = x; if (x) e.preventDefault(); } }; addEventListener('keydown', e => touche(e, true)); addEventListener('keyup', e => touche(e, false)); addEventListener('blur', () => { marche = {}; });
@@ -209,6 +178,10 @@ export async function creerSalle({ toile, marque, mur, encre, pieces, reduit, su
     choisir(ref) { const o = objets.find(x => x.p.ref === ref) || null; if (o === choix) return; if (survol) { survol = null; surSurvol(null); } toile.classList.remove('vise'); zoomBut = 0; choix = o; if (o) { dernier = o; o.ry = o.vy = o.rx = 0; Fb.copy(o.centre); if (!o.p.socle) Fb.set(o.p.img === 'trouser' ? -o.l * .24 : o.l * .16, o.centre.y + o.p.m * .16, 0); F.copy(Fb); if (reduit) zoom = 0; } bouge = 3; },
     matiere(oui) { zoomBut = oui ? .84 : 0; }, teinter(ref, n) { const o = objets.find(x => x.p.ref === ref), c = o.p.coloris[n][2], u = o.commun; u.uT.value = n ? 1 : 0; u.uTeinte.value.set(c); const a = lum(mes[o.p.img].m), e = u.uTeinte.value, le = lum([e.r, e.g, e.b]); u.uGamma.value = n && le > a * 4 ? .3 : n && le < a / 4 ? 1.5 : 1; [o.eclat, o.lampe] = regle(n ? le : o.lm, o.p.cuir); },
     ecran(ref) { const o = objets.find(x => x.p.ref === ref), q = o.groupe.localToWorld(V(0, o.p.socle ? -.06 : o.centre.y - o.p.m / 2 - .07, 0)).project(cam); return { x: (q.x + 1) / 2 * l0, y: (1 - q.y) / 2 * h0 }; },
-    pause(x) { arret = x; }, cadrer, essai: { rendu, scene, cam, v, b, get zoom() { return zoom; }, set zoom(x) { zoomBut = zoom = x; }, get k() { return k; } }
+    // changer de décor sans rien perdre : l'image d'avant reste en place, puis s'efface sur la nouvelle
+    async decor(n) { if (n === D.nom) return; voile.width = toile.width; voile.height = toile.height; rendu.render(scene, cam); voile.getContext('2d').drawImage(toile, 0, 0); voile.style.transition = 'none'; voile.style.opacity = 1; if (!voile.parentNode) toile.after(voile);
+      try { if (!await poserDecor(n)) return; } catch (x) { voile.style.opacity = 0; throw x; } cadrer(); await rendu.compileAsync(scene, cam).catch(() => {}); bouge = 3; await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(f)))); voile.style.transition = reduit ? 'none' : 'opacity .9s cubic-bezier(.4,0,.2,1)'; voile.style.opacity = 0; },
+    async habiller(x) { const nv = 'marque' in x && x.marque !== marque; if ('mur' in x) mur = x.mur; if ('encre' in x) encre = x.encre; if (nv) { marque = x.marque; await lettres(); } couleurs(); reflets(); bouge = 3; },
+    get nomDecor() { return D.nom; }, pause(x) { arret = x; }, cadrer, essai: { rendu, scene, cam, v, b, get zoom() { return zoom; }, set zoom(x) { zoomBut = zoom = x; }, get k() { return k; } }
   };
 }
