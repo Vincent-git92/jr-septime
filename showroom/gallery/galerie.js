@@ -1,0 +1,123 @@
+/* Galerie : fiche de chaque pièce, bon de commande, livraisons échelonnées. Tout reste dans le navigateur, rien n'est envoyé. */
+import { PIECES, SAISON, BOUTIQUE } from './pieces.js';
+
+const T = {
+  en: { bref: 'Order', feuille: 'Order sheet', liste: 'List', salle: 'Gallery', retour: 'Back to the rail', prec: 'Previous', suiv: 'Next', gros: 'wholesale', public: 'retail', compo: 'Composition', matiere: 'Look at the fabric', cuir: 'Look at the leather', recul: 'Step back', echant: 'Send me a swatch', echantOui: 'Swatch added', livrer: 'Deliver on', livraison: 'Delivery', ajouter: 'Add a delivery', retirer: 'Remove this delivery', piece: 'piece', pieces: 'pieces', unique: 'One size', vide: 'Nothing here yet. Take a piece off the rail and type your quantities.', ref: 'Ref.', produit: 'Piece', couleur: 'Colour', tailles: 'Sizes', prix: 'Wholesale', total: 'Total', ht: 'excl. VAT', deplacer: 'Move to', bon: 'Your order reference', note: 'Note for the brand', envoyer: 'Send to the brand', csv: 'Download for Excel', imprimer: 'Print', fermer: 'Back to the showroom', boutique: 'Store', saison: 'Season', cloture: 'Orders until', fenetre: 'Delivery between', et: 'and', min: 'Minimum order', manque: 'to go', atteint: 'reached', valeur: 'Retail value', echantillons: 'Swatches to send', envoye: 'This is where the brand receives your order. In this demo nothing is sent.', invite: 'Pick a piece.', inviteT: 'Tap a piece.', demo: 'Demo. Fictional pieces and prices.', charge: 'Opening the showroom', parL: 'All together', echec: 'The gallery needs a recent browser. Here is the list.', sel: 'Colour shown', une: 'One delivery, or several: each has its own date and its own pieces.', vider: 'Clear the sheet', q: 'quantity', livN: 'Which delivery', lampe: 'Move the light over it.' , lampeT: 'Slide to move over it.', cgv: m => `The store accepts ${m}’s terms of sale.`, cgvLire: 'Read the terms', cgvDemo: 'The brand’s own terms open here. The sale is between the brand and the store. The order is firm once the brand confirms it in writing.' },
+  fr: { bref: 'Commande', feuille: 'Bon de commande', liste: 'Liste', salle: 'Galerie', retour: 'Retour au portant', prec: 'Précédent', suiv: 'Suivant', gros: 'prix boutique', public: 'prix public', compo: 'Composition', matiere: 'Regarder la matière', cuir: 'Regarder le cuir', recul: 'Reculer', echant: 'Recevoir un échantillon', echantOui: 'Échantillon ajouté', livrer: 'Livrer le', livraison: 'Livraison', ajouter: 'Ajouter une livraison', retirer: 'Retirer cette livraison', piece: 'pièce', pieces: 'pièces', unique: 'Taille unique', vide: 'Encore vide. Sortez une pièce du portant et tapez vos quantités.', ref: 'Réf.', produit: 'Pièce', couleur: 'Coloris', tailles: 'Tailles', prix: 'Prix boutique', total: 'Total', ht: 'HT', deplacer: 'Passer en', bon: 'Votre numéro de bon', note: 'Mot pour la marque', envoyer: 'Envoyer à la marque', csv: 'Télécharger pour Excel', imprimer: 'Imprimer', fermer: 'Retour au showroom', boutique: 'Boutique', saison: 'Saison', cloture: "Commandes jusqu'au", fenetre: 'Livraison entre le', et: 'et le', min: 'Minimum de commande', manque: 'encore', atteint: 'atteint', valeur: 'Valeur en prix public', echantillons: 'Échantillons à envoyer', envoye: "C'est ici que la marque reçoit votre commande. Dans cette démonstration, rien n'est envoyé.", invite: 'Choisissez une pièce.', inviteT: 'Touchez une pièce.', demo: 'Démonstration. Pièces et prix inventés.', charge: 'Ouverture du showroom', parL: 'En tout', echec: 'La galerie demande un navigateur récent. Voici la liste.', sel: 'Coloris affiché', une: 'Une livraison ou plusieurs : chacune a sa date et ses pièces.', vider: 'Vider le bon', q: 'quantité', livN: 'Dans quelle livraison', lampe: 'Passez la lumière dessus.', lampeT: 'Glissez pour vous déplacer dessus.', cgv: m => `La boutique accepte les conditions de vente de ${m}.`, cgvLire: 'Lire les conditions', cgvDemo: "Ici s'ouvrent les conditions de la marque. La vente se fait entre la marque et la boutique. La commande est ferme quand la marque la confirme par écrit." }
+};
+const url = new URLSearchParams(location.search), propre = (s, n) => (s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n), hexa = s => (/^[0-9a-f]{6}$/i.test(s || '') ? '#' + s : null);
+const MARQUE = propre(url.get('brand'), 28) || 'Your Brand', CLE = 'jrs-galerie-demo';
+const $ = s => document.querySelector(s), h = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch { return {}; } }, memo = lire();
+const dateOk = d => /^\d{4}-\d\d-\d\d$/.test(d) && d >= SAISON.debut && d <= SAISON.fin;
+const e = { langue: ['fr', 'en'].includes(url.get('lang')) ? url.get('lang') : memo.langue || 'en', liv: [], act: 0, echant: new Set((memo.echant || []).filter(r => PIECES.some(p => p.ref === r))), bon: propre(memo.bon, 40), note: propre(memo.note, 400), choix: null, col: {}, vue: 'salle' };
+for (const l of (Array.isArray(memo.liv) ? memo.liv : []).slice(0, SAISON.livraisons)) if (l && dateOk(l.date)) e.liv.push({ date: l.date, q: Object.fromEntries(Object.entries(l.q || {}).filter(([k, n]) => { const [r, c, s] = k.split('|'), p = PIECES.find(x => x.ref === r); return p?.coloris[c] && p.tailles[s] && Number.isInteger(n) && n > 0 && n < 1000; })) });
+if (!e.liv.length) e.liv.push({ date: SAISON.premiere, q: {} });
+const garder = () => { try { localStorage.setItem(CLE, JSON.stringify({ langue: e.langue, liv: e.liv, echant: [...e.echant], bon: e.bon, note: e.note })); } catch { /* navigation privée */ } };
+
+const t = k => T[e.langue][k], fr = () => e.langue === 'fr', n = () => (fr() ? 1 : 0), P = r => PIECES.find(p => p.ref === r), doigt = matchMedia('(pointer: coarse)').matches, reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const euro = x => new Intl.NumberFormat(fr() ? 'fr-FR' : 'en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(x);
+const jour = (d, court) => new Intl.DateTimeFormat(fr() ? 'fr-FR' : 'en-GB', court ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(d + 'T12:00')).replace(/^1 /, fr() ? '1er ' : '1 ');
+const taille = s => (s === 'One size' ? t('unique') : s), nb = q => `${q} ${q === 1 ? t('piece') : t('pieces')}`;
+const compte = (l, filtre = () => true) => Object.entries(l.q).reduce((a, [k, q]) => { const r = k.split('|')[0]; if (filtre(r)) { a.q += q; a.ht += q * P(r).prix; a.pub += q * P(r).public; } return a; }, { q: 0, ht: 0, pub: 0 });
+const somme = f => e.liv.map(l => compte(l, f)).reduce((a, b) => ({ q: a.q + b.q, ht: a.ht + b.ht, pub: a.pub + b.pub }), { q: 0, ht: 0, pub: 0 });
+const dire = m => { $('#annonce').textContent = m; };
+let salle = null;
+
+/* ---------- barre et index ---------- */
+function barre() {
+  document.documentElement.lang = e.langue; document.title = `${MARQUE}, showroom`;
+  $('#titre').textContent = `${MARQUE}, showroom`; const q = somme().q;
+  $('#barre').innerHTML = `${salle ? `<button data-vue>${e.vue === 'liste' ? t('salle') : t('liste')}</button>` : ''}<button data-langue lang="${fr() ? 'en' : 'fr'}">${fr() ? 'EN' : 'FR'}</button><button data-feuille class="plein"><span class="long">${t('feuille')}</span><span class="bref">${t('bref')}</span>${q ? ` <b>${q}</b>` : ''}</button>`;
+  $('#index').innerHTML = PIECES.map(p => `<button data-ref="${p.ref}" ${e.choix === p.ref ? 'aria-current="true"' : ''}>${h(p.nom[n()])}</button>`).join(''); $('#index').setAttribute('aria-label', MARQUE);
+  $('#invite').textContent = doigt ? t('inviteT') : t('invite'); $('#demo').textContent = t('demo');
+  $('#liste').innerHTML = `<h2>${h(MARQUE)}</h2><p class="intro">${t('demo')}</p><div class="cartes">${PIECES.map(p => `<button data-ref="${p.ref}"><span class="im"><img src="pieces/${p.img}.webp" alt="" loading="lazy" style="height:${p.socle ? 26 : Math.round(p.m / 1.08 * 100)}%"></span><strong>${h(p.nom[n()])}</strong><span>${p.ref}, ${euro(p.prix)}</span><span>${h(p.compo[n()])}</span></button>`).join('')}</div>`;
+}
+
+/* ---------- fiche d'une pièce ---------- */
+const grille = p => `<div class="grille" style="--c:${p.tailles.length}"><span></span>${p.tailles.map(s => `<span class="tt">${h(taille(s))}</span>`).join('')}${p.coloris.map((c, i) => `<button class="col" data-col="${i}" aria-pressed="${(e.col[p.ref] || 0) === i}"><i style="background:${c[2]}"></i>${h(c[n()])}</button>${p.tailles.map((s, j) => { const k = `${p.ref}|${i}|${j}`; return champ(k, e.act, `${c[n()]}, ${taille(s)}, ${t('q')}`); }).join('')}`).join('')}</div>`;
+const champ = (k, l, nom) => `<input type="text" inputmode="numeric" maxlength="3" data-k="${k}" data-l="${l}" value="${e.liv[l].q[k] || ''}" placeholder="0" aria-label="${h(nom)}" autocomplete="off">`;
+const onglets = () => `<div class="livs" role="group" aria-label="${t('livN')}">${e.liv.map((l, i) => `<button data-liv="${i}" aria-pressed="${i === e.act}">${t('livraison')} ${i + 1}, ${jour(l.date, true)}</button>`).join('')}${e.liv.length < SAISON.livraisons ? `<button data-plus class="lien">${t('ajouter')}</button>` : ''}</div>`;
+const mat = p => (p?.cuir ? t('cuir') : t('matiere'));
+const pied = p => { const m = somme(r => r === p.ref); return `<p><strong>${nb(m.q)}, ${euro(m.ht)}</strong></p><button class="plein" data-feuille>${t('feuille')}</button>`; };
+function fiche() {
+  const p = P(e.choix), f = $('#fiche'); if (!p) { f.hidden = true; return; } const haut = f.hidden ? 0 : f.querySelector('.corps')?.scrollTop || 0; f.hidden = false; f.setAttribute('aria-label', p.nom[n()]);
+  f.innerHTML = `<div class="tetef"><button data-fermer class="lien">${t('retour')}</button><span><button data-pas="-1" class="lien">${t('prec')}</button><button data-pas="1" class="lien">${t('suiv')}</button></span></div>
+    <div class="corps"><h2 tabindex="-1">${h(p.nom[n()])}</h2><p class="sousnom">${p.ref}, ${SAISON[e.langue]}</p><p class="prix"><strong>${euro(p.prix)}</strong> ${t('gros')} ${t('ht')}, ${euro(p.public)} ${t('public')}</p>
+    <h3>${t('compo')}</h3><p class="compo">${h(p.compo[n()])}</p><p>${h(p.detail[n()])}</p><p class="toucher">${h(p.main[n()])}</p>
+    <div class="deuxb">${salle && e.vue === 'salle' ? `<button class="plein" data-matiere aria-pressed="false">${mat(p)}</button>` : ''}<button class="contour" data-echant aria-pressed="${e.echant.has(p.ref)}">${e.echant.has(p.ref) ? t('echantOui') : t('echant')}</button></div>
+    <h3>${t('livrer')}</h3>${onglets()}<label class="dl"><span class="cache">${t('livrer')}</span><input type="date" data-date="${e.act}" value="${e.liv[e.act].date}" min="${SAISON.debut}" max="${SAISON.fin}"></label>
+    ${grille(p)}</div><div class="piedf" id="pied">${pied(p)}</div>`; f.querySelector('.corps').scrollTop = haut;
+}
+const matiereVue = oui => { const b = $('[data-matiere]'); if (b) { b.textContent = oui ? t('recul') : mat(P(e.choix)); b.setAttribute('aria-pressed', oui); } document.body.classList.toggle('loupe', oui); $('#lampe').textContent = oui ? (doigt ? t('lampeT') : t('lampe')) : ''; };
+function choisir(ref, foyer = true) {
+  const avant = e.choix; e.choix = ref; document.body.classList.toggle('prise', !!ref); matiereVue(false); fiche(); salle?.choisir(ref); if (ref && salle) salle.teinter(ref, e.col[ref] || 0);
+  document.querySelectorAll('#index [data-ref]').forEach(b => b.toggleAttribute('aria-current', b.dataset.ref === ref)); $('#etiquette').textContent = '';
+  if (ref) { if (foyer) $('#fiche h2').focus({ preventScroll: true }); dire(P(ref).nom[n()]); } else if (avant) (e.vue === 'liste' ? $(`#liste [data-ref="${avant}"]`) : $(`#index [data-ref="${avant}"]`))?.focus({ preventScroll: true });
+}
+
+/* ---------- bon de commande ---------- */
+const lignes = l => { const m = new Map(); for (const [k] of Object.entries(l.q)) { const [r, c] = k.split('|'); m.set(`${r}|${c}`, [P(r), +c]); } return [...m.values()].sort((a, b) => PIECES.indexOf(a[0]) - PIECES.indexOf(b[0]) || a[1] - b[1]); };
+function feuille() {
+  const s = somme(), ok = s.ht >= SAISON.minimum, f = $('#feuille');
+  f.innerHTML = `<div class="ftete"><button class="lien" data-ferme>${t('fermer')}</button><span><button class="lien" data-csv ${s.q ? '' : 'disabled'}><span class="long">${t('csv')}</span><span class="bref">Excel</span></button><button class="lien" data-imprimer>${t('imprimer')}</button></span></div>
+    <h2 tabindex="-1">${h(MARQUE)}</h2><p class="intro">${t('feuille')}, ${SAISON[e.langue]}. ${t('cloture')} ${jour(SAISON.cloture)}. ${t('fenetre')} ${jour(SAISON.debut, true)} ${t('et')} ${jour(SAISON.fin)}.</p>
+    <p class="adr"><strong>${h(BOUTIQUE.nom)}</strong><br>${h(BOUTIQUE.adresse)}</p>
+    ${e.liv.map((l, i) => { const c = compte(l), li = lignes(l); return `<section class="liv" aria-label="${t('livraison')} ${i + 1}"><div class="livt"><h3>${t('livraison')} ${i + 1}</h3><label><span class="cache">${t('livrer')}</span><input type="date" data-date="${i}" value="${l.date}" min="${SAISON.debut}" max="${SAISON.fin}"></label><p id="lt${i}">${nb(c.q)}, ${euro(c.ht)}</p>${e.liv.length > 1 ? `<button class="lien" data-moins="${i}">${t('retirer')}</button>` : ''}</div>
+      ${li.length ? `<div class="lgs">${li.map(([p, k]) => { const q = p.tailles.map((_, j) => l.q[`${p.ref}|${k}|${j}`] || 0), n1 = q.reduce((a, b) => a + b, 0); return `<div class="lg"><span class="vig"><span><img src="pieces/${p.img}.webp" alt="">${k ? `<b style="background:${p.coloris[k][2]};-webkit-mask-image:url(pieces/${p.img}.webp);mask-image:url(pieces/${p.img}.webp)"></b>` : ''}</span></span><div class="lgn"><strong>${h(p.nom[n()])}</strong><span class="cl">${p.ref}, ${h(p.coloris[k][n()])} <i style="background:${p.coloris[k][2]}"></i></span><span>${h(p.compo[n()])}</span></div>
+        <div class="tls">${p.tailles.map((sz, j) => `<label>${h(taille(sz))}${champ(`${p.ref}|${k}|${j}`, i, `${p.nom[n()]}, ${p.coloris[k][n()]}, ${taille(sz)}, ${t('q')}`)}</label>`).join('')}</div>
+        <div class="lgp"><span>${euro(p.prix)} ${t('gros')}</span><strong data-som="${i}|${p.ref}|${k}">${nb(n1)}, ${euro(n1 * p.prix)}</strong>${e.liv.length > 1 ? `<label class="mv"><span class="cache">${t('deplacer')}</span><select data-mv="${i}|${p.ref}|${k}">${e.liv.map((x, y) => `<option value="${y}" ${y === i ? 'selected' : ''}>${t('livraison')} ${y + 1}, ${jour(x.date, true)}</option>`).join('')}</select></label>` : ''}</div></div>`; }).join('')}</div>` : `<p class="rien">${t('vide')}</p>`}</section>`; }).join('')}
+    ${e.liv.length < SAISON.livraisons ? `<p class="ajl"><button class="contour" data-plus>${t('ajouter')}</button> <span>${t('une')}</span></p>` : ''}
+    ${e.echant.size ? `<h3>${t('echantillons')}</h3><p class="ech">${[...e.echant].map(r => `${h(P(r).nom[n()])}, ${h(P(r).compo[n()])}`).join('<br>')}</p>` : ''}
+    <div class="fin"><div><label for="f-bon">${t('bon')}</label><input id="f-bon" maxlength="40" value="${h(e.bon)}" autocomplete="off"><label for="f-note">${t('note')}</label><textarea id="f-note" rows="3" maxlength="400">${h(e.note)}</textarea></div>
+    <div class="tot" id="tot">${total(s, ok)}</div></div>`;
+}
+const total = (s, ok = s.ht >= SAISON.minimum) => `<p class="gros">${euro(s.ht)} <span>${t('ht')}</span></p><p>${nb(s.q)}. ${t('valeur')} ${euro(s.pub)}.</p><p>${t('min')} ${euro(SAISON.minimum)}, ${ok ? t('atteint') : `${t('manque')} ${euro(SAISON.minimum - s.ht)}`}.</p><div class="cgv"><label><input type="checkbox" id="f-cgv" ${e.cgv ? 'checked' : ''}> <span>${h(t('cgv')(MARQUE))}</span></label><details><summary>${t('cgvLire')}</summary><p>${t('cgvDemo')}</p></details></div><button class="plein" data-envoyer ${ok && e.cgv ? '' : 'disabled'}>${t('envoyer')}</button><p id="retour" role="status"></p>${s.q ? `<button class="lien" data-vider>${t('vider')}</button>` : ''}`;
+function ouvrirFeuille(oui) { const f = $('#feuille'); f.hidden = !oui; document.body.classList.toggle('papier', oui); for (const s of ['header', '#toile', '#index', '#fiche', '#liste']) $(s).inert = oui; salle?.pause(oui || e.vue === 'liste'); if (oui) { feuille(); f.scrollTop = 0; f.querySelector('h2').focus({ preventScroll: true }); } else { barre(); fiche(); $('[data-feuille]')?.focus({ preventScroll: true }); } }
+function csv() {
+  const v = x => { let s = String(x ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }, L = [['Brand', 'Season', 'Store', 'Address', 'Store reference', 'Delivery', 'Wanted on', 'Ref', 'Piece', 'Colour', 'Composition', 'Size', 'Quantity', 'Wholesale', 'Total', 'Note']];
+  e.liv.forEach((l, i) => lignes(l).forEach(([p, k]) => p.tailles.forEach((s, j) => { const q = l.q[`${p.ref}|${k}|${j}`]; if (q) L.push([MARQUE, SAISON.en, BOUTIQUE.nom, BOUTIQUE.adresse, e.bon, i + 1, l.date, p.ref, p.nom[0], p.coloris[k][0], p.compo[0], s, q, p.prix, q * p.prix, e.note]); })));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + L.map(x => x.map(v).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = `order-${MARQUE.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- gestes ---------- */
+const plusMois = d => { const x = new Date(d + 'T12:00'); x.setMonth(x.getMonth() + 1); const s = x.toISOString().slice(0, 10); return s > SAISON.fin ? SAISON.fin : s; };
+const partout = () => { garder(); barre(); if (!$('#feuille').hidden) feuille(); fiche(); };
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.ref) choisir(d.ref); else if ('fermer' in d) choisir(null); else if (d.pas) { const i = PIECES.findIndex(p => p.ref === e.choix); choisir(PIECES[(i + +d.pas + PIECES.length) % PIECES.length].ref, false); $(`[data-pas="${d.pas}"]`).focus(); }
+  else if ('langue' in d) { e.langue = fr() ? 'en' : 'fr'; partout(); $('[data-langue]')?.focus(); }
+  else if ('feuille' in d) ouvrirFeuille(true); else if ('ferme' in d) ouvrirFeuille(false);
+  else if ('vue' in d) { vue(e.vue === 'liste' ? 'salle' : 'liste'); $('[data-vue]').focus(); }
+  else if (d.liv) { e.act = +d.liv; fiche(); $(`[data-liv="${e.act}"]`).focus(); }
+  else if ('plus' in d) { e.liv.push({ date: plusMois(e.liv.at(-1).date), q: {} }); e.act = e.liv.length - 1; partout(); ($('#feuille').hidden ? $(`[data-liv="${e.act}"]`) : $(`#feuille [data-date="${e.act}"]`))?.focus(); }
+  else if (d.moins) { const l = e.liv.splice(+d.moins, 1)[0], c = e.liv[Math.max(0, +d.moins - 1)]; for (const [k, q] of Object.entries(l.q)) c.q[k] = Math.min(999, (c.q[k] || 0) + q); e.act = 0; partout(); $('#feuille h2').focus(); }
+  else if (d.col) { e.col[e.choix] = +d.col; salle?.teinter(e.choix, +d.col); document.querySelectorAll('[data-col]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
+  else if ('matiere' in d) { const oui = b.getAttribute('aria-pressed') !== 'true'; salle.matiere(oui); matiereVue(oui); }
+  else if ('echant' in d) { e.echant.has(e.choix) ? e.echant.delete(e.choix) : e.echant.add(e.choix); garder(); const o = e.echant.has(e.choix); b.textContent = o ? t('echantOui') : t('echant'); b.setAttribute('aria-pressed', o); }
+  else if ('csv' in d) csv(); else if ('imprimer' in d) print(); else if ('envoyer' in d) $('#retour').textContent = t('envoye');
+  else if ('vider' in d) { e.liv = [{ date: SAISON.premiere, q: {} }]; e.act = 0; e.cgv = false; e.echant.clear(); partout(); $('#feuille h2').focus(); }
+});
+document.addEventListener('input', ev => {
+  const i = ev.target; if (i.id === 'f-bon') { e.bon = i.value; return garder(); } if (i.id === 'f-note') { e.note = i.value; return garder(); } if (!i.dataset.k) return;
+  const q = parseInt(i.value.replace(/\D/g, ''), 10) || 0, l = +i.dataset.l; i.value = q || ''; if (q) e.liv[l].q[i.dataset.k] = q; else delete e.liv[l].q[i.dataset.k]; garder();
+  if ($('#feuille').hidden) { $('#pied').innerHTML = pied(P(e.choix)); const b = $('#barre [data-feuille]'), s = somme().q; b.innerHTML = `<span class="long">${t('feuille')}</span><span class="bref">${t('bref')}</span>${s ? ` <b>${s}</b>` : ''}`; }
+  else { const c = compte(e.liv[l]), [r, k] = i.dataset.k.split('|'), p = P(r), m = p.tailles.reduce((a, _, j) => a + (e.liv[l].q[`${r}|${k}|${j}`] || 0), 0); $(`#lt${l}`).textContent = `${nb(c.q)}, ${euro(c.ht)}`; $(`[data-som="${l}|${r}|${k}"]`).textContent = `${nb(m)}, ${euro(m * p.prix)}`; $('#tot').innerHTML = total(somme()); }
+});
+document.addEventListener('change', ev => {
+  const i = ev.target; if (i.id === 'f-cgv') { e.cgv = i.checked; $('[data-envoyer]').disabled = !(e.cgv && somme().ht >= SAISON.minimum); }
+  else if (i.dataset.date) { if (dateOk(i.value)) { e.liv[+i.dataset.date].date = i.value; } partout(); }
+  else if (i.dataset.mv) { const [a, r, k] = i.dataset.mv.split('|'), A = e.liv[a].q, B = e.liv[+i.value].q; for (const c of Object.keys(A)) if (c.startsWith(`${r}|${k}|`)) { B[c] = Math.min(999, (B[c] || 0) + A[c]); delete A[c]; } partout(); }
+});
+document.addEventListener('keydown', ev => { if (ev.key !== 'Escape') return; if (!$('#feuille').hidden) ouvrirFeuille(false); else if (document.body.classList.contains('loupe')) { salle.matiere(false); matiereVue(false); } else if (e.choix) choisir(null); });
+function vue(x) { e.vue = x; document.body.classList.toggle('enliste', x === 'liste'); $('#liste').hidden = x !== 'liste'; if (e.choix) choisir(null); salle?.pause(x === 'liste'); barre(); }
+
+/* ---------- ouverture ---------- */
+const zone = () => { const f = $('#fiche'), W = innerWidth, H = innerHeight; if (f.hidden) return { x0: 0, x1: W, y0: 0, y1: H }; const r = f.getBoundingClientRect(); return r.width > W * .8 ? { x0: 0, x1: W, y0: 56, y1: r.top } : { x0: 0, x1: r.left, y0: 60, y1: H - 24 }; };
+$('#charge').textContent = t('charge'); barre();
+try {
+  if (!document.createElement('canvas').getContext('webgl2')) throw new Error('webgl2');
+  const { creerSalle } = await import('./salle.js');
+  salle = await creerSalle({ toile: $('#toile'), marque: MARQUE, mur: hexa(url.get('wall')), encre: hexa(url.get('ink')), pieces: PIECES, reduit, zone, surChoix: p => choisir(p?.ref || null), surZoom: matiereVue, surSurvol: p => { const b = $('#etiquette'); b.textContent = p ? p.nom[n()] : ''; if (p) { const q = salle.ecran(p.ref); b.style.transform = `translate(-50%,0) translate(${q.x}px,${q.y}px)`; } } });
+  window.galerie = salle; barre(); document.body.classList.add('prete');
+} catch (x) { console.error(x); vue('liste'); $('#liste .intro').textContent = `${t('echec')} ${t('demo')}`; document.body.classList.add('prete'); }
