@@ -26,7 +26,7 @@ function luminance(o, d, sortie) {
   if (k === 'plaf' && bande && p[2] > bande[2] && p[2] < bande[3] && p[0] > bande[0] && p[0] < bande[1]) { sortie[0] = bande[4][0]; sortie[1] = bande[4][1]; sortie[2] = bande[4][2]; return; }
   if (k === 'plaf' && p[2] < FENTE[1]) { sortie[0] = JOUR[0]; sortie[1] = JOUR[1]; sortie[2] = JOUR[2]; return; }
   const u = k === 'gauche' || k === 'droite' ? (p[2] - S.z0) / (S.z1 - S.z0) : (p[0] + S.x) / (2 * S.x), v = k === 'sol' || k === 'plaf' ? (p[2] - S.z0) / (S.z1 - S.z0) : p[1] / S.h;
-  lire(k, u, v, tmp); const s = soleil(p, N[k]), a = k === 'sol' ? A.sol : k === 'plaf' ? A.plaf : A.mur; for (let c = 0; c < 3; c++) sortie[c] = a[c] * (tmp[c] + SOLEIL[c] * s / Math.PI);
+  lire(k, u, v, tmp); const s = soleil(p, N[k]), a = k === 'sol' ? A.sol : k === 'plaf' ? A.plaf : A[k] || A.mur; for (let c = 0; c < 3; c++) sortie[c] = a[c] * (tmp[c] + SOLEIL[c] * s / Math.PI);
 }
 const R = bande ? [400, 900, 1600, 3600] : [256, 400, 900, 1600]; const o3 = [0, 0, 0]; let ambiance = .4;
 for (let it = 0; it < 4; it++) { const M = {}; for (const k in P) { const [w, h] = P[k], a = new Float32Array(w * h * 3), n = N[k], q = Math.round(Math.sqrt(R[it])); const t1 = n[0] ? [0, 1, 0] : [1, 0, 0], t2 = [n[1] * t1[2] - n[2] * t1[1], n[2] * t1[0] - n[0] * t1[2], n[0] * t1[1] - n[1] * t1[0]];

@@ -35,7 +35,7 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
   soleil.castShadow = true; soleil.shadow.mapSize.set(petit ? 2048 : 4096, petit ? 2048 : 4096); Object.assign(soleil.shadow.camera, { left: -9, right: 9, top: 8.5, bottom: -7, near: 1, far: 26 }); soleil.shadow.bias = -.0004; soleil.shadow.normalBias = .012; soleil.shadow.radius = 2.2;
   const acier = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, metalness: .85, roughness: .38 }); aEclairer.add(acier);
   const tube = (a, b, r) => { const v = new THREE.Vector3().subVectors(b, a), g = new THREE.CylinderGeometry(r, r, v.length(), 20); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize())); g.translate(...a.clone().add(b).multiplyScalar(.5).toArray()); return poser(g, acier, [true, false]); }, g0 = -2.95, g1 = 2.42;
-  tube(V(g0 - .1, RAIL.y, RAIL.z), V(g1 + .1, RAIL.y, RAIL.z), .0125); for (const x of [g0, g1]) { tube(V(x, 0, RAIL.z), V(x, RAIL.y, RAIL.z), .0125); tube(V(x, .012, RAIL.z - .28), V(x, .012, RAIL.z + .28), .0125); }
+  tube(V(g0 - .1, RAIL.y, RAIL.z), V(g1 + .1, RAIL.y, RAIL.z), .0125); const pieds = [g0, g1].flatMap(x => [tube(V(x, 0, RAIL.z), V(x, RAIL.y, RAIL.z), .0125), tube(V(x, .012, RAIL.z - .28), V(x, .012, RAIL.z + .28), .0125)]), tiges = [g0, g1].map(x => tube(V(x, RAIL.y, RAIL.z), V(x, 6, RAIL.z), .0055));  // sur pieds, ou suspendu au plafond
   const socle = poser(new THREE.BoxGeometry(.48, .92, .44).translate(3.59, .46, RAIL.z), acier, [true, true]);
 
   /* ---------- décor ---------- */
@@ -53,11 +53,11 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
     nom = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ alphaMap: m, transparent: true, depthWrite: false, roughness: 1, lightMap: D.cartes.fond, lightMapIntensity: Math.PI })); nom.receiveShadow = true; nom.renderOrder = 1; nom.userData.ratio = H / W; scene.add(nom); placer();
   };
   const placer = () => { if (!nom) return; const l = 7.2 * Math.min(D.nomEn.k, largeurNom); nom.geometry.dispose(); nom.geometry = D.uvLum(new THREE.PlaneGeometry(l, l * nom.userData.ratio).translate(-.1 * D.nomEn.k, D.nomEn.y, S.z0 + .012), 'fond'); };
-  const couleurs = () => { const c = mur ? new THREE.Color(mur) : D.defaut; for (const m of D.murs) m.color.copy(c).multiplyScalar(m.userData.k || 1); if (!D.fond) scene.background.copy(c).multiplyScalar(.42); nom.material.color.set(encre || (clair(c) < .22 ? '#f4f1ea' : '#101010')); };
+  const couleurs = () => { const c = mur ? new THREE.Color(mur) : D.defaut; for (const m of D.murs) m.color.copy(c).multiplyScalar(m.userData.k || 1); if (!D.fond) scene.background.copy(c).multiplyScalar(.42); nom.material.color.set(encre || (!D.encreFixe && clair(c) < .22 ? '#f4f1ea' : '#101010')); };
   const poserDecor = async n => {
     const jeton = ++passage, nv = await construire(n, outils), so = await nv.socle(); if (jeton !== passage) { nv.jeter(); return false; }
     if (D) { scene.remove(D.groupe); D.jeter(); if (socle.material !== acier) socle.material.dispose(); } D = nv; scene.add(D.groupe); scene.background = D.fond || new THREE.Color(); Object.assign(socle, { material: so }); if (!D.aEnv.includes(so)) D.aEnv.push(so);
-    acier.color.set(D.barre.color); acier.metalness = D.barre.metalness; acier.roughness = D.barre.roughness; soleil.intensity = D.plan.force; soleil.color.setRGB(...(D.plan.teinte || [1, .93, .82])); soleil.position.set(...D.plan.soleil).normalize().multiplyScalar(-14).add(V(-1, 1, 0)); rendu.toneMappingExposure = D.pose;
+    for (const o of pieds) o.visible = !D.suspendu; for (const o of tiges) o.visible = !!D.suspendu; acier.color.set(D.barre.color); acier.metalness = D.barre.metalness; acier.roughness = D.barre.roughness; soleil.intensity = D.plan.force; soleil.color.setRGB(...(D.plan.teinte || [1, .93, .82])); soleil.position.set(...D.plan.soleil).normalize().multiplyScalar(-14).add(V(-1, 1, 0)); rendu.toneMappingExposure = D.pose;
     await lettres(); couleurs(); reflets(); return true;
   };
   await poserDecor(decor); top('decor');
