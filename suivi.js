@@ -38,6 +38,8 @@
     if (h.indexOf('mailto:') === 0) gtag('event', 'contact_mail', { page: location.pathname });
     if (h.indexOf('tel:') === 0) gtag('event', 'contact_tel', { page: location.pathname });
     if (h.indexOf('https://wa.me/') === 0) gtag('event', 'contact_whatsapp', { page: location.pathname });
+    if (h.indexOf('/showroom/') === 0) gtag('event', 'demo_showroom', { page: location.pathname });
+    if (h.indexOf('instagram.com') > 0) gtag('event', 'vers_instagram', { page: location.pathname });
   });
   var c = lire(); if (c === 'oui') mesurer(); else if (c === null) bandeau.hidden = false;
 })();
