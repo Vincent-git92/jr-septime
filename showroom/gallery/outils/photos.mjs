@@ -1,4 +1,0 @@
-// Photos des bijoux et des lunettes, fond transparent, prises sur les modèles 3D. À jouer avec le pilote Chrome (film.mjs) sur http://localhost:3463/?range=jewellery puis ?range=eyewear.
-import { writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
-const D = join(dirname(fileURLToPath(import.meta.url)), '../pieces');
-export default async ({ js }) => { const l = JSON.parse(await js("return JSON.stringify((await import('./rayons.js')).RAYONS[new URLSearchParams(location.search).get('range')].pieces.map(p=>[p.ref,p.img,p.coloris.length]))")); let n = 0; for (const [ref, img, k] of l) for (let c = 0; c < k; c++) { const u = await js(`return galerie.photo('${ref}', ${c})`); const b = Buffer.from(u.split(',')[1], 'base64'); writeFileSync(join(D, `${img}-${c}.webp`), b); n += b.length; } console.log(l.length, 'pièces', Math.round(n / 1024), 'Ko'); };

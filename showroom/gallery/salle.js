@@ -30,7 +30,7 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
   const poser = (g, m, ombre = [false, true]) => { const o = new THREE.Mesh(g, m); o.castShadow = ombre[0]; o.receiveShadow = ombre[1]; scene.add(o); return o; };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), aEclairer = new Set(), outils = { rendu, texture, carreau, enduit, lisseMur, json, petit };
 
-  /* ---------- soleil, portant : ils restent, le décor change autour. Les chaussures vont au sol, sous le portant (Vincent, 23/12/2026) : jamais sur un socle ---------- */
+  /* ---------- soleil, portant : ils restent, le décor change autour. Les chaussures vont au sol, sous le portant : jamais sur un socle ---------- */
   const soleil = new THREE.DirectionalLight(new THREE.Color(1, .985, .962), 17); soleil.target.position.set(-1, 1, 0); scene.add(soleil, soleil.target);
   soleil.castShadow = true; soleil.shadow.mapSize.set(petit ? 2048 : 4096, petit ? 2048 : 4096); Object.assign(soleil.shadow.camera, { left: -9, right: 9, top: 8.5, bottom: -7, near: 1, far: 26 }); soleil.shadow.bias = -.0004; soleil.shadow.normalBias = .012; soleil.shadow.radius = 2.2;
   const acier = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, metalness: .85, roughness: .38 }); aEclairer.add(acier);

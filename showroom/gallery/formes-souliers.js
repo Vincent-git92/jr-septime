@@ -1,9 +1,10 @@
 /* Souliers et sneakers : six modèles inventés pour la démonstration, aucun ne reprend le dessin d'une marque. Chaque pied est une photo de profil, posée sur un volume lu dans la silhouette. Cotes en millimètres. */
 import * as THREE from 'three';
-const COTES = { court: [304.4, 127.4, 1.7], course: [312.4, 143.4, 1.7], haute: [304.8, 184.4, 1.8], mocassin: [305.9, 109.9, 1.5], derby: [310.3, 137.1, 1.7], chelsea: [309.2, 201.2, 2.0] }; // largeur, hauteur, marge sous la semelle
+const COTES = {max: [310.3, 153.0, 2.1], retro: [308.1, 163.1, 2.1], trail: [312.5, 147.4, 2.3], derby: [312.2, 139.6, 2.1], marche: [314.8, 244.5, 2.4], mocassin: [308.2, 127.8, 2.1]}; // largeur, hauteur, marge sous la semelle
+const CLAIR = {max: [0.719, 0.404, 0.099], retro: [0.471, 0.261, 0.212], trail: [0.435, 0.204, 0.103], derby: [0.166, 0.16, 0.171], marche: [0.133, 0.422, 0.091], mocassin: [0.122, 0.164, 0.16]}; // clarté moyenne de chaque photo
 const FAITS = new Map(), PHOTOS = new Map(), lire = async u => { const i = new Image(); i.src = new URL(u, import.meta.url).href; await i.decode(); return i; };
 function volume(forme, h, petit) { // deux moitiés en miroir qui se rejoignent exactement sur le contour du pied
-  const [L, H, m] = COTES[forme], nx = petit ? 96 : 140, ny = Math.round(nx * H / L), c = document.createElement('canvas'); c.width = h.width; c.height = h.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(h, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data;
+  const [L, H, m] = COTES[forme], nx = petit ? 132 : 216, ny = Math.round(nx * H / L), c = document.createElement('canvas'); c.width = h.width; c.height = h.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(h, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data;
   const lu = (u, v, o) => { const a = Math.min(c.width - 1.001, Math.max(0, u * c.width - .5)), b = Math.min(c.height - 1.001, Math.max(0, v * c.height - .5)), i = a | 0, j = b | 0, f = a - i, g = b - j, q = (k, l) => d[(l * c.width + k) * 4 + o]; return ((q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - g) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * g) / 255; }; // rouge : l'épaisseur ; vert : la silhouette
   const n = nx + 1, U = [], V = [], Z = [], D = [], I = []; for (let b = 0; b <= ny; b++) for (let a = 0; a <= nx; a++) { const u = a / nx, v = b / ny; U.push(u); V.push(v); const k = a && b && a < nx && b < ny ? lu(u, v, 1) : 0; D.push(k); Z.push(k >= .5 ? lu(u, v, 0) * 64 + .5 : 0); }
   for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) { const k = b * n + a, q = [k, k + 1, k + n, k + n + 1]; if (q.some(i => D[i] >= .5)) I.push(k, k + n, k + 1, k + n, k + n + 1, k + 1); }
@@ -20,7 +21,7 @@ export async function charger(pieces, rendu, petit) { // toutes les photos avant
 // la photo porte déjà sa lumière : elle s'éclaire en bonne partie elle-même, la salle fait le reste
 export const matieresSoulier = env => p => (t, clair) => new THREE.MeshPhysicalMaterial({ map: t, envMap: env, envMapIntensity: clair ? .22 : .55, roughness: p.mat ? .85 : .55, color: new THREE.Color().setScalar(clair ? .24 : .52), emissive: new THREE.Color(1, 1, 1), emissiveMap: t, userData: { part: clair ? .74 : .62 } });
 export function modeleSoulier(p, c, M) {
-  const v = FAITS.get(p.forme), m = M(p)(PHOTOS.get(p.forme + c), c === 0), g = new THREE.Group(), dos = new THREE.Group(), pose = (o, q, x = m) => { const k = new THREE.Mesh(q, x); k.castShadow = k.receiveShadow = true; k.onBeforeRender = (r, s, c, g, w) => { w.emissiveIntensity = w.userData.part / r.toneMappingExposure; }; o.add(k); };
+  const v = FAITS.get(p.forme), m = M(p)(PHOTOS.get(p.forme + c), CLAIR[p.forme][c] > .40), g = new THREE.Group(), dos = new THREE.Group(), pose = (o, q, x = m) => { const k = new THREE.Mesh(q, x); k.castShadow = k.receiveShadow = true; k.onBeforeRender = (r, s, c, g, w) => { w.emissiveIntensity = w.userData.part / r.toneMappingExposure; }; o.add(k); };
   pose(g, v.devant); pose(dos, v.dos); g.add(dos); g.scale.setScalar(.001);
   g.userData = { demi: [v.L / 2000, v.H / 2000], prof: v.prof / 1000, bas: (-v.H / 2 + v.m) / 1000, dos }; dos.visible = false; return g;
 }

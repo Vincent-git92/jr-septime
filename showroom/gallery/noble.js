@@ -1,4 +1,4 @@
-/* Les matières des présentoirs : pierre grise, noyer fumé, cuir, acier. Dessinées ici, aucune photo. Ni beige ni jaune (Vincent, 23/12/2026). */
+/* Les matières des présentoirs : pierre grise, noyer fumé, cuir, acier. Dessinées ici, aucune photo. */
 import * as THREE from 'three';
 const alea = g => () => ((g = Math.imul(g ^ g >>> 15, 1 | g), g = g + Math.imul(g ^ g >>> 7, 61 | g) ^ g, (g ^ g >>> 14) >>> 0) / 4294967296);
 const bruit = (n, r) => { const a = Array.from({ length: n }, r); return t => { t = (t % 1 + 1) % 1 * n; const i = t | 0, f = t - i, s = f * f * (3 - 2 * f); return a[i] * (1 - s) + a[(i + 1) % n] * s; }; };
