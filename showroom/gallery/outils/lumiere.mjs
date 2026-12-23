@@ -4,9 +4,9 @@ import { writeFileSync, mkdirSync } from 'node:fs'; import { PLANS } from '../pl
 const NOM = process.argv[2], plan = PLANS[NOM], OUT = new URL('../lumiere/', import.meta.url).pathname; mkdirSync(OUT, { recursive: true });
 const { S, FEN, bande, ouvert } = plan, FENTE = plan.fente || [0, -99], { ciel: CIEL, jour: JOUR, soleil: SOLEIL } = plan.lampe;
 const dl = Math.hypot(...plan.soleil), D = plan.soleil.map(v => v / dl);
-const RZ = -1.5, B = [];  // obstacles : vêtements sur le portant, socle
+const RZ = -1.5, B = [];  // obstacles : vêtements sur le portant, chaussures au sol
 let x = -2.62; for (const [l, h] of [[.60, 1.08], [.56, .68], [.57, .70], [.585, .80], [.70, .72], [.37, 1.06], [.383, .95]]) { B.push([x, 1.74 - h, RZ - .05, x + l, 1.74, RZ + .06, .22]); x += l + .16; }
-B.push([3.35, 0, -1.72, 3.83, .92, -1.28, .5], ...plan.boites);
+B.push([1.24, 0, -1.56, 1.56, .11, -1.28, .02], ...plan.boites);
 const A = plan.lampe;
 const P = { sol: [100, 118], plaf: [50, 59], fond: [100, 44], avant: [50, 22], gauche: [118, 44], droite: [118, 44] };
 const L = {}; for (const k in P) L[k] = new Float32Array(P[k][0] * P[k][1] * 3);

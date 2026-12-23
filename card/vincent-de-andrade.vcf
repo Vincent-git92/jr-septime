@@ -1,0 +1,11 @@
+BEGIN:VCARD
+VERSION:3.0
+N:de Andrade;Vincent;;;
+FN:Vincent de Andrade
+ORG:JR SEPTIME
+TEL;TYPE=CELL,VOICE:+33756834198
+EMAIL;TYPE=WORK:contact@jr-septime.com
+URL:https://www.jr-septime.com/
+ADR;TYPE=WORK:;;10 rue du Colisée;Paris;;75008;France
+NOTE:Fashion\, accessories\, design. Early\, on purpose.
+END:VCARD

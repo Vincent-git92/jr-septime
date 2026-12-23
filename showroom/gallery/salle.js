@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { construire, PLANS } from './decors.js';
 
-const S = PLANS.galerie.S, UN = [1, 1, 1], RAIL = { y: 1.86, z: -1.5 }, SCENE = new THREE.Vector3(0, 1.98, 1.5);
+const S = PLANS.galerie.S, UN = [1, 1, 1], RAIL = { y: 1.86, z: -1.5 }, MILIEU = -.265, SCENE = new THREE.Vector3(0, 1.98, 1.5);
 const lisse = t => t * t * (3 - 2 * t), borne = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const vers = (a, b, l, dt) => b + (a - b) * Math.exp(-l * dt);
 
@@ -30,13 +30,12 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
   const poser = (g, m, ombre = [false, true]) => { const o = new THREE.Mesh(g, m); o.castShadow = ombre[0]; o.receiveShadow = ombre[1]; scene.add(o); return o; };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), aEclairer = new Set(), outils = { rendu, texture, carreau, enduit, lisseMur, json, petit };
 
-  /* ---------- soleil, portant, socle : ils restent, le décor change autour ---------- */
-  const soleil = new THREE.DirectionalLight(new THREE.Color(1, .93, .82), 17); soleil.target.position.set(-1, 1, 0); scene.add(soleil, soleil.target);
+  /* ---------- soleil, portant : ils restent, le décor change autour. Les chaussures vont au sol, sous le portant (Vincent, 23/12/2026) : jamais sur un socle ---------- */
+  const soleil = new THREE.DirectionalLight(new THREE.Color(1, .985, .962), 17); soleil.target.position.set(-1, 1, 0); scene.add(soleil, soleil.target);
   soleil.castShadow = true; soleil.shadow.mapSize.set(petit ? 2048 : 4096, petit ? 2048 : 4096); Object.assign(soleil.shadow.camera, { left: -9, right: 9, top: 8.5, bottom: -7, near: 1, far: 26 }); soleil.shadow.bias = -.0004; soleil.shadow.normalBias = .012; soleil.shadow.radius = 2.2;
   const acier = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, metalness: .85, roughness: .38 }); aEclairer.add(acier);
   const tube = (a, b, r) => { const v = new THREE.Vector3().subVectors(b, a), g = new THREE.CylinderGeometry(r, r, v.length(), 20); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize())); g.translate(...a.clone().add(b).multiplyScalar(.5).toArray()); return poser(g, acier, [true, false]); }, g0 = -2.95, g1 = 2.42;
   const barreP = tube(V(g0 - .1, RAIL.y, RAIL.z), V(g1 + .1, RAIL.y, RAIL.z), .0125), pieds = [g0, g1].flatMap(x => [tube(V(x, 0, RAIL.z), V(x, RAIL.y, RAIL.z), .0125), tube(V(x, .012, RAIL.z - .28), V(x, .012, RAIL.z + .28), .0125)]), tiges = [g0, g1].map(x => tube(V(x, RAIL.y, RAIL.z), V(x, 6, RAIL.z), .0055));  // sur pieds, ou suspendu au plafond
-  const socle = poser(new THREE.BoxGeometry(.48, .92, .44).translate(3.59, .46, RAIL.z), acier, [true, true]);
 
   /* ---------- décor ---------- */
   let D = null, nom = null, env = null, envMur = null, largeurNom = 1, hautNom = null, passage = 0; const objets = [], clair = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
@@ -52,17 +51,17 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
     const m = new THREE.CanvasTexture(c); m.anisotropy = aniso; if (nom) { nom.material.alphaMap?.dispose(); nom.material.dispose(); nom.geometry.dispose(); scene.remove(nom); }
     nom = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ alphaMap: m, transparent: true, depthWrite: false, roughness: 1, lightMap: D.cartes.fond, lightMapIntensity: Math.PI })); nom.receiveShadow = true; nom.renderOrder = 1; nom.userData.ratio = H / W; scene.add(nom); placer();
   };
-  const placer = () => { if (!nom) return; const l = 7.2 * Math.min(D.nomEn.k, largeurNom); nom.geometry.dispose(); nom.geometry = D.uvLum(new THREE.PlaneGeometry(l, l * nom.userData.ratio).translate(rayon ? 0 : -.1 * D.nomEn.k, hautNom ?? D.nomEn.y, S.z0 + .012), 'fond'); };
+  const placer = () => { if (!nom) return; const l = 7.2 * Math.min(D.nomEn.k, largeurNom); nom.geometry.dispose(); nom.geometry = D.uvLum(new THREE.PlaneGeometry(l, l * nom.userData.ratio).translate(rayon ? 0 : MILIEU, hautNom ?? D.nomEn.y, S.z0 + .012), 'fond'); };
   const couleurs = () => { const c = mur ? new THREE.Color(mur) : D.defaut; for (const m of D.murs) m.color.copy(c).multiplyScalar(m.userData.k || 1); if (!D.fond) scene.background.copy(c).multiplyScalar(.42); nom.material.color.set(encre || (!D.encreFixe && clair(c) < .22 ? '#f4f1ea' : '#101010')); };
   const poserDecor = async n => {
-    const jeton = ++passage, nv = await construire(n, outils), so = await nv.socle(); if (jeton !== passage) { nv.jeter(); return false; }
-    if (D) { scene.remove(D.groupe); D.jeter(); if (socle.material !== acier) socle.material.dispose(); } D = nv; scene.add(D.groupe); scene.background = D.fond || new THREE.Color(); Object.assign(socle, { material: so }); if (!D.aEnv.includes(so)) D.aEnv.push(so);
-    for (const o of pieds) o.visible = !D.suspendu; for (const o of tiges) o.visible = !!D.suspendu; acier.color.set(D.barre.color); acier.metalness = D.barre.metalness; acier.roughness = D.barre.roughness; soleil.intensity = D.plan.force; soleil.color.setRGB(...(D.plan.teinte || [1, .93, .82])); soleil.position.set(...D.plan.soleil).normalize().multiplyScalar(-14).add(V(-1, 1, 0)); rendu.toneMappingExposure = D.pose;
+    const jeton = ++passage, nv = await construire(n, outils); if (jeton !== passage) { nv.jeter(); return false; }
+    if (D) { scene.remove(D.groupe); D.jeter(); } D = nv; scene.add(D.groupe); scene.background = D.fond || new THREE.Color();
+    for (const o of pieds) o.visible = !D.suspendu; for (const o of tiges) o.visible = !!D.suspendu; acier.color.set(D.barre.color); acier.metalness = D.barre.metalness; acier.roughness = D.barre.roughness; soleil.intensity = D.plan.force; soleil.color.setRGB(...(D.plan.teinte || [1, .985, .962])); soleil.position.set(...D.plan.soleil).normalize().multiplyScalar(-14).add(V(-1, 1, 0)); rendu.toneMappingExposure = D.pose;
     await lettres(); couleurs(); reflets(); return true;
   };
   await poserDecor(decor); top('decor');
   // bijoux ou lunettes : la table à tiroirs prend la place du portant, dans le même lieu
-  if (rayon) { scene.remove(barreP, ...pieds, ...tiges, socle); const { creerVitrine } = await import('./vitrine.js'); return creerVitrine({ rayon, langue, pieces, toile, rendu, scene, cam, soleil, acier, aEclairer, objets, petit, reduit, zone, surChoix, surSurvol, surZoom, surTiroir, reflets, poserDecor, lettres, couleurs, S, decor: () => D, env: () => env, largeur: (x, y) => { largeurNom = x; hautNom = y; placer(); }, regler: x => { if ('mur' in x) mur = x.mur; if ('encre' in x) encre = x.encre; if ('marque' in x) marque = x.marque; } }); }
+  if (rayon) { scene.remove(barreP, ...pieds, ...tiges); const { creerVitrine } = await import('./vitrine.js'); return creerVitrine({ rayon, langue, pieces, toile, rendu, scene, cam, soleil, acier, aEclairer, objets, petit, reduit, zone, surChoix, surSurvol, surZoom, surTiroir, reflets, poserDecor, lettres, couleurs, S, decor: () => D, env: () => env, largeur: (x, y) => { largeurNom = x; hautNom = y; placer(); }, regler: x => { if ('mur' in x) mur = x.mur; if ('encre' in x) encre = x.encre; if ('marque' in x) marque = x.marque; } }); }
 
   /* ---------- pièces ---------- */
   const lire = async u => { const i = await image(u), c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: x.getImageData(0, 0, i.width, i.height).data }; };
@@ -93,15 +92,18 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
     if (!p.socle) { const c = new THREE.Mesh(crochet, acier); c.castShadow = true; groupe.add(c); if (p.pince || p.barre) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.0055, .0055, l + .05, 12).rotateZ(Math.PI / 2).translate(0, -.108, 0), acier); groupe.add(b); if (p.pince) for (const s of [-1, 1]) groupe.add(new THREE.Mesh(new THREE.BoxGeometry(.028, .05, .03).translate(s * l * .3, -.124, p.prof * .3), acier)); } }
     return { p, i, l, groupe, corps, mats, commun, eclat, lampe: lampe0, lm, h: H, centre: V(0, p.socle ? p.m / 2 : y0 - p.m / 2, 0) };
   }
+  // la deuxième chaussure reste au sol quand on prend la première, avec l'ombre de la paire
+  const paire = o => { const g = new THREE.Group(); o.corps.forEach(c => { const m = new THREE.Mesh(c.geometry, c.material); m.castShadow = m.receiveShadow = true; g.add(m); }); g.position.set(o.base.x + .075, .003, o.base.z - .135); g.rotation.y = o.rot - .10; scene.add(g); objets.fixes = [g];
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.filter = 'blur(11px)'; x.fillStyle = 'rgba(0,0,0,.62)'; x.beginPath(); x.ellipse(128, 64, 88, 26, 0, 0, 7); x.fill(); const t = new THREE.CanvasTexture(c); for (const q of [o, { base: g.position, rot: g.rotation.y }]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(o.l * 1.42, .22).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: .8 })); m.position.set(q.base.x, .0035, q.base.z); m.rotation.y = q.rot; m.renderOrder = 3; scene.add(m); if (q === o) o.ombre = m; } };
   const pret = await Promise.all(pieces.map(piece));
-  pret.forEach(o => { if (o.p.socle) { o.base = V(3.59, .925, RAIL.z + .02); o.rot = -.42; } else { o.base = V(px + o.l / 2, RAIL.y, RAIL.z); o.rot = [.34, .28, .3, .24, .3, .36, .3][o.i] ?? .3; px += o.l + .16; } o.t = 0; o.but = 0; o.avance = 0; o.ry = 0; o.vy = 0; o.rx = 0; o.groupe.position.copy(o.base); o.groupe.rotation.y = o.rot; scene.add(o.groupe); objets.push(o); });
+  pret.forEach(o => { if (o.p.socle) { o.base = V(1.33, .003, RAIL.z + .17); o.rot = -.30; paire(o); } else { o.base = V(px + o.l / 2, RAIL.y, RAIL.z); o.rot = [.34, .28, .3, .24, .3, .36, .3][o.i] ?? .3; px += o.l + .16; } o.t = 0; o.but = 0; o.avance = 0; o.ry = 0; o.vy = 0; o.rx = 0; o.groupe.position.copy(o.base); o.groupe.rotation.y = o.rot; scene.add(o.groupe); objets.push(o); });
 
   top('pieces'); reflets();
   /* ---------- lampe d'inspection ---------- */
-  const lampe = new THREE.PointLight(0xfff4e6, 0, 0, 2); scene.add(lampe);
+  const lampe = new THREE.PointLight(0xfffcf8, 0, 0, 2); scene.add(lampe);
 
   /* ---------- déplacements ---------- */
-  const haut = innerHeight > innerWidth, z0 = haut ? 7.1 : reduit ? 5.6 : 5.2, x0 = haut ? -.25 : .25;
+  const haut = innerHeight > innerWidth, z0 = haut ? 7.1 : reduit ? 5.6 : 5.2, x0 = MILIEU;
   const v = { x: x0, z: haut ? 7.3 : 7.1, lacet: 0, tangage: 0 }, b = { x: x0, z: z0, z0, lacet: 0, tangage: 0 }, ray = new THREE.Raycaster(), pt = new THREE.Vector2(), souris = { x: 0, y: 0, la: false, t: 0 };
   let choix = null, k = 0, zoom = 0, zoomBut = 0, survol = null, l0 = 1, h0 = 1, marche = {}, arret = false; const F = V(0, 0, 0), Fb = V(0, 0, 0);
   const cadrer = () => { l0 = toile.clientWidth || 1; h0 = toile.clientHeight || 1; rendu.setSize(l0, h0, false); cam.aspect = l0 / h0; const lv = 2 * (b.z0 - S.z0) * Math.tan(THREE.MathUtils.degToRad(fovSalle()) / 2) * cam.aspect; largeurNom = Math.min(1, lv * .94 / 7.2); placer(); D.miroir.getRenderTarget().setSize(Math.round(Math.min(900, l0 * .6)), Math.round(Math.min(900, l0 * .6) / cam.aspect)); };
@@ -155,7 +157,7 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
       o.groupe.position.lerpVectors(o.base, but, e); o.groupe.position.y += leve; if (!o.p.socle) o.groupe.position.z += o.avance * .1 * (1 - e);
       const tour = reduit ? 0 : lisse(borne((o.t - .12) / .88, 0, 1)) * (vise ? 6.28319 : 0); o.groupe.rotation.set(o.rx * e, mix(o.rot * (1 - o.avance * .55), 0, e) + o.ry + (o.t < 1 ? tour : 0), 0);
       const vx = (o.groupe.position.x - av2) / Math.max(dt, .004), vz = (o.groupe.position.z - az) / Math.max(dt, .004), el = o.commun.uElan.value; if (!o.p.socle && !reduit) { el.x = vers(el.x, borne(-vx * .03, -.09, .09), 5, dt); el.y = vers(el.y, borne(-vz * .03, -.1, .1), 5, dt); }
-      o.commun.uTemps.value = s; if (o.t > 0 && o.t < 1 || o.avance > .01 && o.avance < .99 || Math.abs(o.vy) > .0004 || o === choix && ptr.size) actif = true;
+      if (o.ombre) o.ombre.material.opacity = .8 * (1 - lisse(borne(o.t * 5, 0, 1))); o.commun.uTemps.value = s; if (o.t > 0 && o.t < 1 || o.avance > .01 && o.avance < .99 || Math.abs(o.vy) > .0004 || o === choix && ptr.size) actif = true;
       const loupe = o === choix || o === dernier ? lisse(borne((zoom - .35) / .4, 0, 1)) * k : 0; const te = D.plan.etoffe || UN; o.mats.forEach(m => { m.color.setRGB(mix(te[0], 1, loupe), mix(te[1], 1, loupe), mix(te[2], 1, loupe)); m.envMapIntensity = (D.plan.eclat || 1) * o.eclat * mix(mix(1, 1.18, e), o.eclat > 1.5 ? .5 : .62, loupe); });
     }
     if (actif) bouge = 3; if (bouge > 0) { rendu.shadowMap.needsUpdate = true; bouge--; }

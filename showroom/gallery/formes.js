@@ -22,8 +22,8 @@ export function matieres(env) {
   const P = p => new THREE.MeshPhysicalMaterial({ envMap: env, ...p }), verni = p => P({ roughness: .22, clearcoat: 1, clearcoatRoughness: .05, ...p }), verre = (c, o, i) => P({ color: c, roughness: .03, metalness: 0, transparent: true, opacity: o, envMapIntensity: i, side: THREE.DoubleSide, depthWrite: false });
   return {
     argent: P({ color: new THREE.Color(.94, .93, .91), metalness: 1, roughness: .13 }), or: P({ color: new THREE.Color(1, .76, .42), metalness: 1, roughness: .14 }), noirMetal: P({ color: 0x141416, metalness: .9, roughness: .34 }),
-    perle: P({ color: new THREE.Color(.60, .565, .515), roughness: .30, clearcoat: .55, clearcoatRoughness: .16, iridescence: .5, iridescenceIOR: 1.35, envMapIntensity: .8 }), onyx: verni({ color: 0x060607, roughness: .06 }), lune: verni({ color: new THREE.Color(.72, .76, .80), roughness: .16, iridescence: .8, iridescenceIOR: 1.35 }),
-    noir: verni({ color: 0x0b0b0c }), havane: verni({ map: ecaille(), color: new THREE.Color(.30, .225, .18) }), ivoire: verni({ color: new THREE.Color(.54, .49, .40) }), olive: verni({ color: new THREE.Color(.075, .085, .045) }),
+    perle: P({ color: new THREE.Color(.60, .585, .565), roughness: .30, clearcoat: .55, clearcoatRoughness: .16, iridescence: .5, iridescenceIOR: 1.35, envMapIntensity: .8 }), onyx: verni({ color: 0x060607, roughness: .06 }), lune: verni({ color: new THREE.Color(.72, .76, .80), roughness: .16, iridescence: .8, iridescenceIOR: 1.35 }),
+    noir: verni({ color: 0x0b0b0c }), havane: verni({ map: ecaille(), color: new THREE.Color(.150, .116, .100) }), givre: verni({ color: new THREE.Color(.125, .135, .150) }), sapin: verni({ color: new THREE.Color(.014, .043, .032) }),
     clair: verre(new THREE.Color(.9, .95, .97), .13, 2.6), gris: verre(new THREE.Color(.018, .02, .023), .86, 1), brun: verre(new THREE.Color(.05, .026, .012), .84, 1), vert: verre(new THREE.Color(.018, .032, .022), .85, 1), plaquette: P({ color: 0xe9e6e0, roughness: .2, transparent: true, opacity: .5 })
   };
 }
