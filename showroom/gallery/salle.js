@@ -7,12 +7,16 @@ const lisse = t => t * t * (3 - 2 * t), borne = (v, a, b) => Math.min(b, Math.ma
 const vers = (a, b, l, dt) => b + (a - b) * Math.exp(-l * dt);
 
 const top = n => { try { performance.mark('g-' + n); } catch { /* sans importance */ } };
+// l'image s'allège si l'ordinateur peine, puis retente la pleine finesse quand il souffle, deux fois au plus
+export const doseur = (max, min) => { let lents = 0, bons = 0, essais = 0; return (dt, f, rendu, cadrer) => { let n = f; if (dt > .022 && dt < .4) { bons = 0; if (++lents > 24 && f > min) { n = Math.max(min, f - .3); lents = -30; } } else { lents = Math.max(Math.min(lents + 1, 0), lents - .5); if (f < max && essais < 2 && ++bons > 700) { n = max; bons = 0; essais++; lents = -30; } } if (n !== f) { rendu.setPixelRatio(n); cadrer(); } return n; }; };
+// une image complète avant d'ouvrir, même ce qui est hors du champ : tout est déjà sur la carte graphique au premier mouvement
+export const chauffer = (rendu, scene, cam) => { const t = []; scene.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; t.push(o); } }); rendu.render(scene, cam); for (const o of t) o.frustumCulled = true; };
 export async function creerSalle({ toile, decor, marque, mur, encre, pieces, reduit, surChoix, surSurvol, surZoom, zone, rayon, langue, surTiroir }) {
   const petit = matchMedia('(pointer: coarse)').matches;
   const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'high-performance' });
   rendu.toneMapping = THREE.NeutralToneMapping; rendu.toneMappingExposure = 1.0;
   rendu.shadowMap.enabled = true; rendu.shadowMap.type = THREE.PCFShadowMap; rendu.shadowMap.autoUpdate = false;
-  let finesse = Math.min(devicePixelRatio, petit ? 1.75 : 2); rendu.setPixelRatio(finesse);
+  let finesse = Math.min(devicePixelRatio, petit ? 1.75 : 2); rendu.setPixelRatio(finesse); const doser = doseur(finesse, Math.min(finesse, petit ? 1 : 1.25));
   const scene = new THREE.Scene(); scene.background = new THREE.Color(.9, .92, .95);
   const cam = new THREE.PerspectiveCamera(38, 1, .01, 40);
   const aniso = Math.min(8, rendu.capabilities.getMaxAnisotropy());
@@ -61,7 +65,7 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
   };
   await poserDecor(decor); top('decor');
   // bijoux ou lunettes : la table à tiroirs prend la place du portant, dans le même lieu
-  if (rayon) { scene.remove(barreP, ...pieds, ...tiges); const { creerVitrine } = await import('./vitrine.js'); return creerVitrine({ rayon, langue, pieces, toile, rendu, scene, cam, soleil, acier, aEclairer, objets, petit, reduit, zone, surChoix, surSurvol, surZoom, surTiroir, reflets, poserDecor, lettres, couleurs, S, decor: () => D, env: () => env, largeur: (x, y) => { largeurNom = x; hautNom = y; placer(); }, regler: x => { if ('mur' in x) mur = x.mur; if ('encre' in x) encre = x.encre; if ('marque' in x) marque = x.marque; } }); }
+  if (rayon) { scene.remove(barreP, ...pieds, ...tiges); const { creerVitrine } = await import('./vitrine.js'); return creerVitrine({ doser, chauffer, rayon, langue, pieces, toile, rendu, scene, cam, soleil, acier, aEclairer, objets, petit, reduit, zone, surChoix, surSurvol, surZoom, surTiroir, reflets, poserDecor, lettres, couleurs, S, decor: () => D, env: () => env, largeur: (x, y) => { largeurNom = x; hautNom = y; placer(); }, regler: x => { if ('mur' in x) mur = x.mur; if ('encre' in x) encre = x.encre; if ('marque' in x) marque = x.marque; } }); }
 
   /* ---------- pièces ---------- */
   const lire = async u => { const i = await image(u), c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: x.getImageData(0, 0, i.width, i.height).data }; };
@@ -69,28 +73,31 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
   const regle = (l, cuir) => (cuir ? [.95, 2.6] : l < .06 ? [1.6, 4.6] : l < .3 ? [1.35, 2.2] : [1.12, 1.35]);
   const lum = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
   const crochet = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -.17, -.006), V(0, -.075, 0), V(0, -.035, .012), V(0, -.004, .021), V(0, .018, .006), V(0, .012, -.015), V(0, -.008, -.02)]), 40, .0022, 8);
-  let px = -2.62;
+  let px = -2.62; const rien = new THREE.MeshBasicMaterial();
+  // les deux moitiés se touchent au bord, et l'envers du tissu se voit de l'intérieur : de profil, plus de fente entre le devant et le dos
   async function piece(p, i) {
-    const [t, h, mat] = await Promise.all([texture(`pieces/${p.img}.webp`), lire(`pieces/${p.img}-h.png`), texture(`matieres/${p.img}.webp`)]); carreau(mat); const M = mes[p.img], l = p.m * M.w / M.h, y0 = p.socle ? p.m : -.115;
-    const nx = p.socle ? 120 : petit ? 80 : 104, ny = Math.round(nx * p.m / l * (p.socle ? 1.2 : .8)), H = (u, v) => { const x = borne(u * h.w - .5, 0, h.w - 1.001), y = borne(v * h.h - .5, 0, h.h - 1.001), a = x | 0, b = y | 0, f = x - a, g = y - b, q = (m, n) => h.d[(n * h.w + m) * 4]; return (q(a, b) * (1 - f) * (1 - g) + q(a + 1, b) * f * (1 - g) + q(a, b + 1) * (1 - f) * g + q(a + 1, b + 1) * f * g) / 255; };
-    const face = s => { const P = [], U = [], I = [], haut = []; for (let b = 0; b <= ny; b++) for (let a = 0; a <= nx; a++) { const u = a / nx, v = b / ny, e = H(u, v) ** 1.45; haut.push(e); P.push((u - .5) * l, y0 - v * p.m, s * (.002 + e * p.prof * (s > 0 ? 1 : .8))); U.push(u, 1 - v); }
+    const [t, h, mat, td] = await Promise.all([texture(`pieces/${p.img}.webp`), lire(`pieces/${p.img}-h.png`), texture(`matieres/${p.img}.webp`), p.dos ? texture(`pieces/${p.img}-dos.webp`).catch(() => null) : null]); carreau(mat); const M = mes[p.img], l = p.m * M.w / M.h, y0 = p.socle ? p.m : -.115;
+    const fx = p.socle ? 120 : petit ? 80 : 104, fy = Math.round(fx * p.m / l * (p.socle ? 1.2 : .8)), H = (u, v) => { const x = borne(u * h.w - .5, 0, h.w - 1.001), y = borne(v * h.h - .5, 0, h.h - 1.001), a = x | 0, b = y | 0, f = x - a, g = y - b, q = (m, n) => h.d[(n * h.w + m) * 4]; return (q(a, b) * (1 - f) * (1 - g) + q(a + 1, b) * f * (1 - g) + q(a, b + 1) * (1 - f) * g + q(a + 1, b + 1) * f * g) / 255; };
+    const face = (s, nx = fx, ny = fy) => { const P = [], U = [], I = [], haut = []; for (let b = 0; b <= ny; b++) for (let a = 0; a <= nx; a++) { const u = a / nx, v = b / ny, e = H(u, v) ** 1.45; haut.push(e); P.push((u - .5) * l, y0 - v * p.m, s * (.0006 + Math.max(0, e - .02) * p.prof * (s > 0 ? 1 : .8))); U.push(u, 1 - v); }
       for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) { const k = b * (nx + 1) + a, n = k + nx + 1; if (haut[k] + haut[k + 1] + haut[n] + haut[n + 1] < .001) continue; s > 0 ? I.push(k, n, k + 1, n, n + 1, k + 1) : I.push(k, k + 1, n, n, k + 1, n + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; };
     const commun = { uDet: { value: mat }, uDetMoy: { value: new THREE.Vector3(...M.d) }, uTuile: { value: p.tuile }, uGrain: { value: p.grain }, uTemps: { value: 0 }, uPhase: { value: i * 1.7 }, uElan: { value: new THREE.Vector2() }, uHaut: { value: y0 }, uLong: { value: p.m }, uVent: { value: p.socle || reduit ? 0 : 1 }, uTeinte: { value: new THREE.Color() }, uT: { value: 0 }, uGamma: { value: 1 }, uMoy: { value: new THREE.Vector3(...M.m) } };
     const lm = lum(M.m), sombre = lm < .06, [eclat, lampe0] = regle(lm, p.cuir);
-    const matiere = dos => { const m = new THREE.MeshPhysicalMaterial({ map: t, alphaTest: .5, alphaToCoverage: true, roughness: p.cuir ? .42 : .92, sheen: p.cuir ? 0 : sombre ? .16 : .12, sheenRoughness: .55, sheenColor: new THREE.Color(.9, .9, .92), envMap: env.texture, envMapIntensity: eclat }); aEclairer.add(m);
-      m.onBeforeCompile = s => { Object.assign(s.uniforms, commun, { uDos: { value: dos } });
+    const matiere = dos => { const m = new THREE.MeshPhysicalMaterial({ map: dos && td || t, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide, roughness: p.cuir ? .42 : .92, sheen: p.cuir ? 0 : sombre ? .16 : .12, sheenRoughness: .55, sheenColor: new THREE.Color(.9, .9, .92), envMap: env.texture, envMapIntensity: eclat }); aEclairer.add(m);
+      m.onBeforeCompile = s => { Object.assign(s.uniforms, commun);
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTemps,uPhase,uHaut,uLong,uVent,uTuile; uniform vec2 uElan; varying vec2 vDet; varying vec3 vTx,vTy;').replace('#include <begin_vertex>', `vec3 transformed = position; float bas = clamp((uHaut - position.y) / uLong, 0., 1.); bas *= bas;
           transformed.z += bas * (sin(uTemps * .8 + uPhase + position.x * 4.) * .0045 * uVent + uElan.y); transformed.x += bas * (sin(uTemps * .6 + uPhase * 1.7 + position.y * 2.) * .003 * uVent + uElan.x);
           vDet = position.xy / uTuile; vTx = normalMatrix * vec3(1.,0.,0.); vTy = normalMatrix * vec3(0.,1.,0.);`);
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform vec3 uDetMoy,uTeinte,uMoy; uniform float uGrain,uT,uGamma,uDos; varying vec2 vDet; varying vec3 vTx,vTy; const vec3 LU = vec3(.2126,.7152,.0722);')
-          .replace('#include <map_fragment>', `vec4 ph = texture2D(map, vMapUv); vec3 base = uDos > .5 ? mix(uMoy, textureLod(map, vMapUv, 4.2).rgb, .85) : ph.rgb, det = texture2D(uDet, vDet).rgb / uDetMoy, fp = vec3(max(length(dFdx(vDet)), length(dFdy(vDet)))); det = mix(vec3(1.), det, 1. - smoothstep(.010, .030, fp.x)); float cl = clamp(dot(base, LU) / dot(uMoy, LU), .02, 6.);
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; uniform vec3 uDetMoy,uTeinte,uMoy; uniform float uGrain,uT,uGamma; varying vec2 vDet; varying vec3 vTx,vTy; const vec3 LU = vec3(.2126,.7152,.0722);')
+          .replace('#include <map_fragment>', `vec4 ph = texture2D(map, vMapUv); vec3 base = ph.rgb, det = texture2D(uDet, vDet).rgb / uDetMoy, fp = vec3(max(length(dFdx(vDet)), length(dFdy(vDet)))); det = mix(vec3(1.), det, 1. - smoothstep(.010, .030, fp.x)); float cl = clamp(dot(base, LU) / dot(uMoy, LU), .02, 6.);
             base = mix(base, uTeinte * pow(cl, uGamma), uT); det = mix(det, vec3(pow(max(dot(det, LU), .02), uGamma)), uT); diffuseColor.rgb *= base * det; diffuseColor.a *= ph.a;`)
           .replace('#include <normal_fragment_maps>', `{ const float e = 1. / 700.; float a = dot(texture2D(uDet, vDet).rgb / uDetMoy, LU), b = dot(texture2D(uDet, vDet + vec2(e, 0.)).rgb / uDetMoy, LU), c = dot(texture2D(uDet, vDet + vec2(0., e)).rgb / uDetMoy, LU); vec2 g = clamp(vec2(b - a, c - a), -.8, .8); normal = normalize(normal - uGrain * 1.7 * (1. - smoothstep(.010, .034, fp.x)) * (g.x * vTx + g.y * vTy)); }`); };
       m.customProgramCacheKey = () => 'vetement'; return m; };
-    const groupe = new THREE.Group(), mats = [matiere(0), matiere(1)], corps = [new THREE.Mesh(face(1), mats[0]), new THREE.Mesh(face(-1), mats[1])]; corps.forEach(o => { o.castShadow = o.receiveShadow = true; o.userData.i = i; groupe.add(o); });
+    const groupe = new THREE.Group(), mats = [matiere(0), matiere(1)], corps = [new THREE.Mesh(face(1), mats[0]), new THREE.Mesh(face(-1), mats[1])]; corps.forEach(o => { o.castShadow = o.receiveShadow = true; groupe.add(o); });
+    // ce que vise la souris : le même volume en vingt fois plus simple, jamais dessiné
+    const cibles = [1, -1].map(q => { const o = new THREE.Mesh(face(q, 22, Math.round(22 * p.m / l)), rien); o.visible = false; o.userData.i = i; groupe.add(o); return o; });
     if (!p.socle) { const c = new THREE.Mesh(crochet, acier); c.castShadow = true; groupe.add(c); if (p.pince || p.barre) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.0055, .0055, l + .05, 12).rotateZ(Math.PI / 2).translate(0, -.108, 0), acier); groupe.add(b); if (p.pince) for (const s of [-1, 1]) groupe.add(new THREE.Mesh(new THREE.BoxGeometry(.028, .05, .03).translate(s * l * .3, -.124, p.prof * .3), acier)); } }
-    return { p, i, l, groupe, corps, mats, commun, eclat, lampe: lampe0, lm, h: H, centre: V(0, p.socle ? p.m / 2 : y0 - p.m / 2, 0) };
+    return { p, i, l, groupe, corps, cibles, mats, commun, eclat, lampe: lampe0, lm, h: H, centre: V(0, p.socle ? p.m / 2 : y0 - p.m / 2, 0) };
   }
   // la deuxième chaussure reste au sol quand on prend la première, avec l'ombre de la paire
   const paire = o => { const g = new THREE.Group(); o.corps.forEach(c => { const m = new THREE.Mesh(c.geometry, c.material); m.castShadow = m.receiveShadow = true; g.add(m); }); g.position.set(o.base.x + .075, .003, o.base.z - .135); g.rotation.y = o.rot - .10; scene.add(g); objets.fixes = [g];
@@ -106,13 +113,13 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
   const haut = innerHeight > innerWidth, z0 = haut ? 7.1 : reduit ? 5.6 : 5.2, x0 = MILIEU;
   const v = { x: x0, z: haut ? 7.3 : 7.1, lacet: 0, tangage: 0 }, b = { x: x0, z: z0, z0, lacet: 0, tangage: 0 }, ray = new THREE.Raycaster(), pt = new THREE.Vector2(), souris = { x: 0, y: 0, la: false, t: 0 };
   let choix = null, k = 0, zoom = 0, zoomBut = 0, survol = null, l0 = 1, h0 = 1, marche = {}, arret = false; const F = V(0, 0, 0), Fb = V(0, 0, 0);
-  const cadrer = () => { l0 = toile.clientWidth || 1; h0 = toile.clientHeight || 1; rendu.setSize(l0, h0, false); cam.aspect = l0 / h0; const lv = 2 * (b.z0 - S.z0) * Math.tan(THREE.MathUtils.degToRad(fovSalle()) / 2) * cam.aspect; largeurNom = Math.min(1, lv * .94 / 7.2); placer(); D.miroir.getRenderTarget().setSize(Math.round(Math.min(900, l0 * .6)), Math.round(Math.min(900, l0 * .6) / cam.aspect)); };
+  const cadrer = () => { l0 = toile.clientWidth || 1; h0 = toile.clientHeight || 1; rendu.setSize(l0, h0, false); cam.aspect = l0 / h0; const lv = 2 * (b.z0 - S.z0) * Math.tan(THREE.MathUtils.degToRad(fovSalle()) / 2) * cam.aspect; largeurNom = Math.min(1, lv * .94 / 7.2); placer(); D.miroir.userData.fait = false; D.miroir.getRenderTarget().setSize(Math.round(Math.min(900, l0 * .6)), Math.round(Math.min(900, l0 * .6) / cam.aspect)); };
   const fovSalle = () => borne(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(D.champ) / 2) / cam.aspect) * 180 / Math.PI, 38, 66);
   const viser = (x, y, quoi) => { pt.set(x / l0 * 2 - 1, 1 - y / h0 * 2); ray.setFromCamera(pt, cam); return ray.intersectObjects(quoi, false)[0]; };
-  const tout = objets.flatMap(o => o.corps);
-  const surPiece = (x, y) => { const c = viser(x, y, choix ? choix.corps : tout); return c && c.uv && c.object.userData.i !== undefined && choisiAlpha(objets[c.object.userData.i], c.uv) ? { o: objets[c.object.userData.i], c } : null; };
+  const tout = objets.flatMap(o => o.cibles);
+  const surPiece = (x, y) => { const c = viser(x, y, choix ? choix.cibles : tout); return c && c.uv && c.object.userData.i !== undefined && choisiAlpha(objets[c.object.userData.i], c.uv) ? { o: objets[c.object.userData.i], c } : null; };
   const choisiAlpha = (o, uv) => o.h(uv.x, 1 - uv.y) > .02;
-  const libre = () => { const z = zone(); return { cx: (z.x0 + z.x1) / 2, cy: (z.y0 + z.y1) / 2, l: Math.max(80, z.x1 - z.x0), h: Math.max(80, z.y1 - z.y0) }; };
+  let place = null; const libre = () => { if (place) return place; const z = zone(); return place = { cx: (z.x0 + z.x1) / 2, cy: (z.y0 + z.y1) / 2, l: Math.max(80, z.x1 - z.x0), h: Math.max(80, z.y1 - z.y0) }; };  // mesurée une fois par image
 
   let ptr = new Map(), depart = null, ecart = 0;
   toile.addEventListener('pointerdown', e => { toile.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); depart = { x: e.offsetX, y: e.offsetY, bouge: false }; ecart = 0; toile.classList.add('tient'); });
@@ -122,10 +129,11 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
     const dx = e.offsetX - a.x, dy = e.offsetY - a.y; a.x = e.offsetX; a.y = e.offsetY; if (depart && Math.hypot(e.offsetX - depart.x, e.offsetY - depart.y) > 6) depart.bouge = true;
     if (ptr.size === 2) { const [p, q] = [...ptr.values()], d = Math.hypot(p.x - q.x, p.y - q.y); if (ecart && choix) { zoomer((d - ecart) * .0042, (p.x + q.x) / 2, (p.y + q.y) / 2); } else if (ecart) avancer((d - ecart) * .02); ecart = d; return; }
     if (!depart?.bouge) return;
-    if (choix) { if (zoom > .42) { const m = distance() * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * 2 / h0; glisser(-dx * m * (Math.cos(choix.ry) < 0 ? -1 : 1), dy * m); } else { choix.vy = dx * .007; choix.ry += dx * .007; choix.rx = borne(choix.rx + dy * .0022, -.22, .22); } }
+    if (choix) { if (zoom > .42) { const m = distance() * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * 2 / h0; glisser(-dx * m * (Math.cos(choix.ry) < 0 ? -1 : 1), dy * m); } else { dernierGeste = performance.now(); choix.vy = dx * .007; choix.ry += dx * .007; choix.rx = borne(choix.rx + dy * .0022, -.22, .22); } }
     else { b.lacet = borne(b.lacet + dx * .0022, -1.35, 1.35); b.tangage = borne(b.tangage + dy * .0016, -.32, .3); }
   });
-  const lacher = e => { const a = ptr.get(e.pointerId); ptr.delete(e.pointerId); ecart = 0; if (!ptr.size) toile.classList.remove('tient'); if (!a || e.type !== 'pointerup' || !depart || depart.bouge) return; depart = null;
+  let dernierGeste = 0; const lacher = e => { const a = ptr.get(e.pointerId); ptr.delete(e.pointerId); ecart = 0; if (choix && performance.now() - dernierGeste > 90) choix.vy = 0;  // lâchée après une pause, la pièce reste où on la laisse
+    if (!ptr.size) toile.classList.remove('tient'); if (!a || e.type !== 'pointerup' || !depart || depart.bouge) return; depart = null;
     const s = surPiece(e.offsetX, e.offsetY);
     if (choix) { if (s) { if (zoomBut > .4) zoomBut = 0; else { viserMatiere(s.c); zoomBut = .8; } surZoom(zoomBut > .4); } else surChoix(null); return; }
     if (s) return surChoix(s.o.p); const c = viser(e.offsetX, e.offsetY, [D.sol]); if (c) { b.x = borne(c.point.x, -3.9, 3.9); b.z = borne(c.point.z + 1.6, .6, 7.1); } };
@@ -140,11 +148,12 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
   let dernier = objets[0]; const voile = document.createElement('canvas'); voile.id = 'voile'; voile.setAttribute('aria-hidden', 'true');
 
   /* ---------- image par image ---------- */
-  const pc = V(), pp = V(), cible = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), mr = new THREE.Matrix4(); let ox = 0, oy = 0, large = 1, av = performance.now(), lents = 0, dx = 0, dy = 0, bouge = 3;
+  const pc = V(), pp = V(), cible = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), mr = new THREE.Matrix4(); let ox = 0, oy = 0, large = 1, av = performance.now() , dx = 0, dy = 0, bouge = 3, tourne = 0, vuF = 0; const vuP = V(), vuQ = new THREE.Quaternion();
   function image1(tps) {
     requestAnimationFrame(image1); if (arret || document.hidden) { av = tps; return; }
-    const brutDt = (tps - av) / 1000, dt = Math.min(.05, brutDt); av = tps; const s = tps / 1000;
-    if (brutDt > .034 && brutDt < .4) { if (++lents > 50 && finesse > 1) { finesse = Math.max(1, finesse - .35); rendu.setPixelRatio(finesse); cadrer(); lents = 0; } } else lents = Math.max(0, lents - 1);
+    const brutDt = (tps - av) / 1000, dt = Math.min(.05, brutDt); av = tps; place = null; const s = tps / 1000;
+    // moins de 45 images par seconde pendant une demi-seconde : on allège un peu la finesse, la fluidité d'abord
+    finesse = doser(brutDt, finesse, rendu, cadrer);
     if (!choix) { const m = marche; if (m.ArrowUp || m.ArrowDown) avancer((m.ArrowUp ? 1 : -1) * dt * 2.2); if (m.ArrowLeft || m.ArrowRight) b.lacet = borne(b.lacet + (m.ArrowLeft ? 1 : -1) * dt * 1.1, -1.35, 1.35); }
     const vif = reduit ? 60 : 3.6; for (const q in v) v[q] = vers(v[q], b[q], reduit ? 60 : q === 'x' || q === 'z' ? 2.4 : 7, dt);
     k = vers(k, choix ? 1 : 0, vif, dt); if (k < .0005) k = 0; zoom = vers(zoom, zoomBut, reduit ? 60 : 4.5, dt);
@@ -173,9 +182,11 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
     dx = mix(ox, l0 / 2 - z.cx, kk); dy = mix(oy, h0 / 2 - z.cy, kk); cam.setViewOffset(l0, h0, dx, dy, l0, h0);
     // la lampe suit la souris et rase la matière : le relief apparaît
     const lo = lisse(borne((zoom - .35) / .4, 0, 1)) * k; if (lo > .01) { const r = d * .55, auto = !souris.la || tps - souris.t > 2600, mx = auto ? Math.cos(s * .7) * .8 : borne((souris.x - z.cx) / (z.l / 2), -1.2, 1.2), my = auto ? Math.sin(s * .9) * .55 : borne((z.cy - souris.y) / (z.h / 2), -1.2, 1.2), hh = d * .2 + .012; lampe.position.set(cible.x + mx * r, cible.y + my * r * .8, cible.z + hh); lampe.intensity = 5.2 * o.lampe * (r * r * .35 + hh * hh) * lo; } else lampe.intensity = 0;
-    D.miroir.visible = zoom < .55 || k < .5; rendu.render(scene, cam);
+    D.miroir.visible = zoom < .55 || k < .5;
+    // le reflet au sol : à chaque image quand on se déplace, une fois sur trois quand seuls les tissus respirent
+    const fixe = cam.position.distanceToSquared(vuP) < 1e-9 && Math.abs(1 - Math.abs(cam.quaternion.dot(vuQ))) < 1e-10 && cam.fov === vuF; vuP.copy(cam.position); vuQ.copy(cam.quaternion); vuF = cam.fov; tourne = fixe && !actif ? (tourne + 1) % 3 : 0; D.miroir.userData.pause = tourne > 0; rendu.render(scene, cam);
   }
-  addEventListener('resize', cadrer); cadrer(); await rendu.compileAsync(scene, cam).catch(() => {}); top('pret'); requestAnimationFrame(t => { av = t; image1(t); });
+  addEventListener('resize', cadrer); cadrer(); await rendu.compileAsync(scene, cam).catch(() => {}); rendu.shadowMap.needsUpdate = true; chauffer(rendu, scene, cam); top('pret'); requestAnimationFrame(t => { av = t; image1(t); });
   const touche = (e, x) => { if (/^Arrow/.test(e.key) && !e.target.closest?.('input,select,textarea,aside,#feuille,#index')) { marche[e.key] = x; if (x) e.preventDefault(); } }; addEventListener('keydown', e => touche(e, true)); addEventListener('keyup', e => touche(e, false)); addEventListener('blur', () => { marche = {}; });
 
   return {

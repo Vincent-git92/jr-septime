@@ -52,7 +52,7 @@ export async function construire(nom, { rendu, texture, carreau, enduit, lisseMu
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` } });
-  miroir.rotateX(-Math.PI / 2); miroir.position.set(0, .002, zc); miroir.material.transparent = true; miroir.material.depthWrite = false; miroir.renderOrder = 2; { const t = miroir.getRenderTarget().texture; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; } G.add(miroir);
+  miroir.rotateX(-Math.PI / 2); miroir.position.set(0, .002, zc); miroir.material.transparent = true; miroir.material.depthWrite = false; miroir.renderOrder = 2; { const t = miroir.getRenderTarget().texture; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; } { const rendre = miroir.onBeforeRender; miroir.onBeforeRender = (...a) => { const u = miroir.userData; if (u.pause && u.fait) return; u.fait = true; rendre.apply(miroir, a); }; } G.add(miroir);
   return { ...d, nom, plan, groupe: G, miroir, aEnv, cartes, uvLum, jeter() { G.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.dispose(); } }); for (const t of Object.values(cartes)) t.dispose(); miroir.dispose?.(); } };
 }
 
