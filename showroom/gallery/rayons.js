@@ -7,9 +7,6 @@ const ACETATE = [['Black', 'Noir', '#0d0d0e'], ['Havana', 'Havane', '#5b3014'], 
 const AC = ['Cellulose acetate', 'Acétate de cellulose'], FI = ['Stainless steel, acetate tips', 'Acier inoxydable, embouts en acétate'];
 const CU = ['Full-grain leather, suede lining', 'Cuir pleine fleur, doublure en daim'], cuir3 = [['Black', 'Noir', '#141415'], ['Forest green', 'Vert sapin', '#1c382f'], ['Pearl grey', 'Gris perle', '#aab0b6']], mc = m => [{ a: 'cuirNoir', b: 'lisseNoir', fil: 'filNoir', metal: m }, { a: 'cuirVert', b: 'lisseVert', fil: 'filVert', metal: m }, { a: 'cuirGris', b: 'lisseGris', fil: 'filGris', metal: m, zip: 'zipGris' }];
 const sac = (ref, forme, nom, prix, pub, detail, main, avec, metal = 'argent', compo = CU, mat = mc(metal), coloris = cuir3, plus) => ({ ref, img: 'sac-' + forme, forme, nom, prix, public: pub, tailles: UNE, coloris, compo, detail, main, avec: avec.map(a => 'sac-' + a), mat, vol: true, sac: true, ...plus }), tourner = (p, k) => ({ ...p, mat: [...p.mat.slice(k), ...p.mat.slice(0, k)], coloris: [...p.coloris.slice(k), ...p.coloris.slice(0, k)] });
-const bag = (ref, forme, nom, prix, pub, detail, main, avec, compo, mat, coloris) => ({ ...sac(ref, forme, nom, prix, pub, detail, main, [], '', compo, mat, coloris), img: 'bagage-' + forme, avec: avec.map(a => 'bagage-' + a) });
-const COQ = ['Polycarbonate shell, leather handles', 'Coque en polycarbonate, poignées en cuir'], coq = [['Black', 'Noir', '#19191a'], ['Pearl grey', 'Gris perle', '#b3b8be'], ['Forest green', 'Vert sapin', '#1f3d33']], mcoq = [{ a: 'coqueNoire', b: 'lisseNoir', fil: 'filNoir', metal: 'argent' }, { a: 'coqueGrise', b: 'lisseNoir', fil: 'filNoir', metal: 'argent' }, { a: 'coqueVerte', b: 'lisseNoir', fil: 'filNoir', metal: 'argent' }];
-const TOI = ['Cotton canvas, leather trim', 'Toile de coton, finitions en cuir'], toi = [['Graphite', 'Graphite', '#5d6166'], ['Black', 'Noir', '#19191b'], ['Forest green', 'Vert sapin', '#1f3a31']], mtoi = [{ a: 'toileGrise', b: 'lisseNoir', fil: 'filNoir', metal: 'argent' }, { a: 'toileNoire', b: 'lisseNoir', fil: 'filNoir', metal: 'argent' }, { a: 'toileVerte', b: 'lisseNoir', fil: 'filNoir', metal: 'argent' }];
 export const RAYONS = {
   bags: {
     nom: ['Bags', 'Sacs'], etal: 'mur', prefixe: 'sac-', tiroirs: [], grille: [],
@@ -20,16 +17,6 @@ export const RAYONS = {
       sac('SA-04', 'hobo', ['Crescent bag', 'Sac croissant'], 274, 720, ['33 × 20 cm. Tucks under the arm.', '33 × 20 cm. Il se cale sous le bras.'], ['Supple, falls into place by itself.', 'Souple, il tombe bien tout seul.'], ['arche', 'seau', 'barre']),
       tourner(sac('SA-05', 'tube', ['Barrel bag', 'Sac tube'], 258, 680, ['23 × 13 cm. Zip end to end, two handles.', '23 × 13 cm. Fermé d’un bout à l’autre, deux poignées.'], ['Small outside, generous inside.', 'Petit dehors, généreux dedans.'], ['hobo', 'arche', 'cabas']), 1),
       sac('SA-06', 'barre', ['Portfolio', 'Porte-documents'], 236, 620, ['32 × 21 cm. Folds over a steel rod.', '32 × 21 cm. Se replie sur un jonc d’acier.'], ['Cool steel, warm leather, in one hand.', 'L’acier froid, le cuir chaud, dans une seule main.'], ['arche', 'hobo', 'seau'])
-    ]
-  },
-  luggage: {
-    nom: ['Luggage', 'Bagages'], etal: 'estrade', large: 2.70, prefixe: 'bagage-', tiroirs: [], grille: [],
-    pieces: [
-      bag('BG-01', 'soute', ['Check-in suitcase', 'Valise de soute'], 236, 625, ['69 × 45 × 27 cm, 74 L. Four double wheels.', '69 × 45 × 27 cm, 74 L. Quatre roues doubles.'], ['Rolls with one finger, even full.', 'Elle roule du bout du doigt, même pleine.'], ['cabine', 'vanity', 'week'], COQ, mcoq, coq),
-      tourner(bag('BG-02', 'cabine', ['Cabin suitcase', 'Valise cabine'], 178, 470, ['55 × 36 × 21 cm, 36 L. Four double wheels.', '55 × 36 × 21 cm, 36 L. Quatre roues doubles.'], ['Matt shell, warm leather handles.', 'Une coque mate, des poignées en cuir.'], ['soute', 'week', 'dos'], COQ, mcoq, coq), 1),
-      bag('BG-03', 'week', ['Weekend bag', 'Sac week-end'], 192, 510, ['50 × 27 × 23 cm, 32 L. Leather base.', '50 × 27 × 23 cm, 32 L. Fond en cuir.'], ['Dense canvas, softer with every trip.', 'Une toile dense, plus souple à chaque voyage.'], ['cabine', 'dos', 'vanity'], TOI, mtoi, toi),
-      tourner(bag('BG-04', 'dos', ['Backpack', 'Sac à dos'], 148, 395, ['43 × 30 × 16 cm, 19 L. Padded straps.', '43 × 30 × 16 cm, 19 L. Bretelles rembourrées.'], ['Close to the back, light on the shoulders.', 'Près du dos, léger aux épaules.'], ['week', 'cabine', 'soute'], TOI, mtoi, toi), 2),
-      tourner(bag('BG-05', 'vanity', ['Vanity case', 'Vanity'], 132, 350, ['26 × 20 × 18 cm. Mirror inside the lid.', '26 × 20 × 18 cm. Un miroir dans le couvercle.'], ['Small, square on its base, never tips.', 'Petit, bien posé, il ne bascule pas.'], ['soute', 'cabine', 'week'], COQ, mcoq, coq), 1)
     ]
   },
   jewellery: {

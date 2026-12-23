@@ -1,4 +1,4 @@
-/* Sacs : au mur, sur une seule longue tablette d'acier, la lumière dessous. Bagages : sur un socle bas de pierre grise, au pied du même mur. Rien à ouvrir, on prend la pièce. */
+/* Sacs : au mur, sur une seule longue tablette d'acier, la lumière dessous. Rien à ouvrir, on prend la pièce. */
 import * as THREE from 'three';
 import { modeleSac, matieresSac } from './formes-sacs.js';
 import { bloc, enMetres } from './noble.js';
