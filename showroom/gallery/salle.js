@@ -7,7 +7,7 @@ const lisse = t => t * t * (3 - 2 * t), borne = (v, a, b) => Math.min(b, Math.ma
 const vers = (a, b, l, dt) => b + (a - b) * Math.exp(-l * dt);
 
 const top = n => { try { performance.mark('g-' + n); } catch { /* sans importance */ } };
-export async function creerSalle({ toile, decor, marque, mur, encre, pieces, reduit, surChoix, surSurvol, surZoom, zone }) {
+export async function creerSalle({ toile, decor, marque, mur, encre, pieces, reduit, surChoix, surSurvol, surZoom, zone, rayon, langue, surTiroir }) {
   const petit = matchMedia('(pointer: coarse)').matches;
   const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'high-performance' });
   rendu.toneMapping = THREE.NeutralToneMapping; rendu.toneMappingExposure = 1.0;
@@ -35,11 +35,11 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
   soleil.castShadow = true; soleil.shadow.mapSize.set(petit ? 2048 : 4096, petit ? 2048 : 4096); Object.assign(soleil.shadow.camera, { left: -9, right: 9, top: 8.5, bottom: -7, near: 1, far: 26 }); soleil.shadow.bias = -.0004; soleil.shadow.normalBias = .012; soleil.shadow.radius = 2.2;
   const acier = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, metalness: .85, roughness: .38 }); aEclairer.add(acier);
   const tube = (a, b, r) => { const v = new THREE.Vector3().subVectors(b, a), g = new THREE.CylinderGeometry(r, r, v.length(), 20); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize())); g.translate(...a.clone().add(b).multiplyScalar(.5).toArray()); return poser(g, acier, [true, false]); }, g0 = -2.95, g1 = 2.42;
-  tube(V(g0 - .1, RAIL.y, RAIL.z), V(g1 + .1, RAIL.y, RAIL.z), .0125); const pieds = [g0, g1].flatMap(x => [tube(V(x, 0, RAIL.z), V(x, RAIL.y, RAIL.z), .0125), tube(V(x, .012, RAIL.z - .28), V(x, .012, RAIL.z + .28), .0125)]), tiges = [g0, g1].map(x => tube(V(x, RAIL.y, RAIL.z), V(x, 6, RAIL.z), .0055));  // sur pieds, ou suspendu au plafond
+  const barreP = tube(V(g0 - .1, RAIL.y, RAIL.z), V(g1 + .1, RAIL.y, RAIL.z), .0125), pieds = [g0, g1].flatMap(x => [tube(V(x, 0, RAIL.z), V(x, RAIL.y, RAIL.z), .0125), tube(V(x, .012, RAIL.z - .28), V(x, .012, RAIL.z + .28), .0125)]), tiges = [g0, g1].map(x => tube(V(x, RAIL.y, RAIL.z), V(x, 6, RAIL.z), .0055));  // sur pieds, ou suspendu au plafond
   const socle = poser(new THREE.BoxGeometry(.48, .92, .44).translate(3.59, .46, RAIL.z), acier, [true, true]);
 
   /* ---------- décor ---------- */
-  let D = null, nom = null, env = null, envMur = null, largeurNom = 1, passage = 0; const objets = [], clair = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
+  let D = null, nom = null, env = null, envMur = null, largeurNom = 1, hautNom = null, passage = 0; const objets = [], clair = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
   // deux reflets : le vrai pour le décor, un neutre pour les vêtements, qui gardent leur couleur exacte devant un mur bleu ou rouge
   const reflets = () => { const vu = [...objets.map(o => o.groupe), D.miroir, ...(nom ? [nom] : [])], av = vu.map(o => o.visible), pm = new THREE.PMREMGenerator(rendu), prendre = () => pm.fromScene(scene, .015, .05, 30, { position: V(0, 1.35, .6) }); vu.forEach(o => { o.visible = false; }); rendu.shadowMap.needsUpdate = true;
     const vrai = prendre(), gris = D.neutre || new THREE.Color(.8, .79, .77), garde = D.murs.map(m => m.color.clone()); D.murs.forEach(m => m.color.copy(gris).multiplyScalar(m.userData.k || 1)); const ms = D.sol.material, cs = ms.color.clone(); if (D.solGris) ms.color.copy(D.solGris); const neutre = prendre(); ms.color.copy(cs); D.murs.forEach((m, a) => m.color.copy(garde[a])); pm.dispose(); vu.forEach((o, a) => { o.visible = av[a]; });
@@ -52,7 +52,7 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
     const m = new THREE.CanvasTexture(c); m.anisotropy = aniso; if (nom) { nom.material.alphaMap?.dispose(); nom.material.dispose(); nom.geometry.dispose(); scene.remove(nom); }
     nom = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ alphaMap: m, transparent: true, depthWrite: false, roughness: 1, lightMap: D.cartes.fond, lightMapIntensity: Math.PI })); nom.receiveShadow = true; nom.renderOrder = 1; nom.userData.ratio = H / W; scene.add(nom); placer();
   };
-  const placer = () => { if (!nom) return; const l = 7.2 * Math.min(D.nomEn.k, largeurNom); nom.geometry.dispose(); nom.geometry = D.uvLum(new THREE.PlaneGeometry(l, l * nom.userData.ratio).translate(-.1 * D.nomEn.k, D.nomEn.y, S.z0 + .012), 'fond'); };
+  const placer = () => { if (!nom) return; const l = 7.2 * Math.min(D.nomEn.k, largeurNom); nom.geometry.dispose(); nom.geometry = D.uvLum(new THREE.PlaneGeometry(l, l * nom.userData.ratio).translate(rayon ? 0 : -.1 * D.nomEn.k, hautNom ?? D.nomEn.y, S.z0 + .012), 'fond'); };
   const couleurs = () => { const c = mur ? new THREE.Color(mur) : D.defaut; for (const m of D.murs) m.color.copy(c).multiplyScalar(m.userData.k || 1); if (!D.fond) scene.background.copy(c).multiplyScalar(.42); nom.material.color.set(encre || (!D.encreFixe && clair(c) < .22 ? '#f4f1ea' : '#101010')); };
   const poserDecor = async n => {
     const jeton = ++passage, nv = await construire(n, outils), so = await nv.socle(); if (jeton !== passage) { nv.jeter(); return false; }
@@ -61,6 +61,8 @@ export async function creerSalle({ toile, decor, marque, mur, encre, pieces, red
     await lettres(); couleurs(); reflets(); return true;
   };
   await poserDecor(decor); top('decor');
+  // bijoux ou lunettes : la table à tiroirs prend la place du portant, dans le même lieu
+  if (rayon) { scene.remove(barreP, ...pieds, ...tiges, socle); const { creerVitrine } = await import('./vitrine.js'); return creerVitrine({ rayon, langue, pieces, toile, rendu, scene, cam, soleil, acier, aEclairer, objets, petit, reduit, zone, surChoix, surSurvol, surZoom, surTiroir, reflets, poserDecor, lettres, couleurs, S, decor: () => D, env: () => env, largeur: (x, y) => { largeurNom = x; hautNom = y; placer(); }, regler: x => { if ('mur' in x) mur = x.mur; if ('encre' in x) encre = x.encre; if ('marque' in x) marque = x.marque; } }); }
 
   /* ---------- pièces ---------- */
   const lire = async u => { const i = await image(u), c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: x.getImageData(0, 0, i.width, i.height).data }; };

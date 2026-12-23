@@ -1,0 +1,20 @@
+/* Sacs : au mur, chacun sur sa tablette de pierre. Bagages : sur un socle bas, au pied du même mur. Rien à ouvrir, on prend la pièce. */
+import * as THREE from 'three';
+import { modeleSac, matieresSac } from './formes-sacs.js';
+import { bloc, enMetres } from './noble.js';
+export function dresser({ rayon, pieces, G, pose, noble, envS, places, z0 }) {
+  const mats = matieresSac(envS), mur = rayon.etal === 'mur', T = { l: .36, h: .032, p: .225 };
+  const ombre = (l, p) => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.filter = 'blur(12px)'; x.fillStyle = 'rgba(0,0,0,.42)'; x.fillRect(26, 26, 204, 76); const o = pose(new THREE.PlaneGeometry(l * 1.25, p * 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), G, [false, false]); o.renderOrder = 3; return o; };
+  const halo = () => { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d'); x.scale(1, 1.15); const g = x.createRadialGradient(128, 0, 4, 128, 0, 150); g.addColorStop(0, 'rgba(255,226,184,.60)'); g.addColorStop(.4, 'rgba(255,220,172,.20)'); g.addColorStop(1, 'rgba(255,220,172,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .34 }); };
+  const P = [], tablettes = [];
+  if (mur) { const g = enMetres(bloc(T.l, T.h, T.p, .006, 0, -T.h / 2, 0, 0, .002)), f = new THREE.BoxGeometry(T.l - .03, .004, .012), m = halo(); // une lumière cachée sous la pierre
+    pieces.forEach((_, i) => { const t = new THREE.Group(); pose(g, noble.pierre, t); pose(f, noble.laiton, t, [false, false]).position.set(0, -T.h - .001, T.p / 2 - .02); const h = pose(new THREE.PlaneGeometry(.62, .46), m, t, [false, false]); h.position.set(0, -T.h - .23, -T.p / 2 + .004); h.renderOrder = 2; G.add(t); tablettes.push(t); P.push([0, 0, 0, [.30, .16, -.14, .16, -.18, -.26][i] ?? 0]); });
+  } else { const L = 2.70, zc = z0 + .64; pose(enMetres(bloc(L, .12, .92, .010, 0, .06, zc)), noble.pierre); pose(enMetres(bloc(.64, .30, .46, .008, .02, .27, zc - .14)), noble.pierre); pose(enMetres(bloc(.42, .56, .42, .008, 1.05, .40, zc - .16), true), noble.noyer); ombre(L, .92).position.set(0, .004, zc);
+    P.push([-.98, .12, zc - .10, .30], [-.50, .12, zc + .08, .16], [.02, .42, zc - .12, -.12], [.58, .12, zc + .10, -.20], [1.05, .68, zc - .16, -.30]); }
+  pieces.forEach((p, k) => p.coloris.forEach((_, c) => { const m = modeleSac(p, c, mats), [x, y, z, ry] = P[k], d = m.userData, q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)); d.plier?.(1); m.position.set(x, y - d.bas + .0005, z); m.quaternion.copy(q0); G.add(m);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(d.demi[0] * 2.1, d.demi[1] * 2.04, Math.max(.16, d.prof * 2)), new THREE.MeshBasicMaterial({ visible: false })); b.position.copy(m.position); b.quaternion.copy(q0); G.add(b); const o = { p, c, i: 0, k, m, G, base: m.position.clone(), q0, zone: b, t: 0, leve: 0, ry: 0, rx: 0, vy: 0, air: false }; b.userData.o = o; m.visible = c === 0; places.push(o); }));
+  let sens = null; // une ligne sur un écran large, deux colonnes au téléphone
+  return { get large() { return mur ? (sens ? 1.10 : 3.20) : rayon.large; }, haut: mur ? 1.0 : .75, zMur: mur ? z0 + T.p : z0 + 1.10, mur, disposer(etroit) { if (!mur || etroit === sens) return; sens = etroit; const O = [1, 0, 4, 2, 3, 5];
+    tablettes.forEach((t, k) => { const r = O.indexOf(k); etroit ? t.position.set((r % 2 - .5) * .56, [1.24, .73, .25][r >> 1], z0 + T.p / 2 + .002) : t.position.set((k - 2.5) * .56, .86, z0 + T.p / 2 + .002); });
+    for (const o of places) { const t = tablettes[o.k].position; o.base.set(t.x, t.y - o.m.userData.bas + .0005, t.z + .004); o.zone.position.copy(o.base); if (o.t === 0) o.m.position.copy(o.base); } } };
+}
