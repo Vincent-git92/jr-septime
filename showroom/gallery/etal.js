@@ -1,8 +1,21 @@
 /* Sacs : au mur, sur une seule longue tablette d'acier, la lumière dessous. Rien à ouvrir, on prend la pièce. */
 import * as THREE from 'three';
 import { modeleSac, matieresSac } from './formes-sacs.js';
+import { modeleSoulier, matieresSoulier } from './formes-souliers.js';
 import { bloc, enMetres } from './noble.js';
-export function dresser({ rayon, pieces, G, pose, noble, envS, places, z0 }) {
+/* Souliers et sneakers : un mur, chaque pied sur sa petite tablette d'acier. Une colonne par modèle, une ligne par coloris ; au téléphone, l'inverse. */
+function murDeSouliers({ pieces, G, pose, noble, envS, places, z0 }) {
+  const M = matieresSoulier(envS), T = { l: .225, h: .007, p: .125 }, z = z0 + T.p / 2 + .004, tab = [];
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; { const x = c.getContext('2d'); x.filter = 'blur(13px)'; x.fillStyle = 'rgba(0,0,0,.50)'; x.fillRect(44, 22, 168, 34); } const ombre = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  const tablette = enMetres(bloc(T.l, T.h, T.p, .004, 0, -T.h / 2, 0, 0, .0014)), voile = new THREE.PlaneGeometry(.40, .20);
+  pieces.forEach((p, k) => p.coloris.forEach((_, c) => { const m = modeleSoulier(p, c, M), t = new THREE.Group(); pose(tablette, noble.brosse, t); const o1 = pose(voile, ombre, t, [false, false]); o1.position.set(0, -.052, -T.p / 2 - .002); o1.renderOrder = 2; G.add(t); G.add(m); const q0 = new THREE.Quaternion();
+    const b = new THREE.Mesh(new THREE.BoxGeometry(.36, m.userData.demi[1] * 2 + .05, .16), new THREE.MeshBasicMaterial({ visible: false })); G.add(b); const o = { p, c, i: 0, k, m, G, base: m.position.clone(), q0, zone: b, t: 0, leve: 0, ry: 0, rx: 0, vy: 0, air: false }; b.userData.o = o; places.push(o); tab.push([o, t]); }));
+  let sens = null;
+  return { get large() { return sens ? 1.12 : 2.56; }, haut: 1.0, zMur: z0 + T.p, mur: true, disposer(etroit) { if (etroit === sens) return; sens = etroit;
+    for (const [o, t] of tab) { const [x, y] = etroit ? [(o.c - 1) * .385, 1.42 - o.k * .245] : [(o.k - 2.5) * .432, 1.29 - o.c * .345]; t.position.set(x, y, z); o.base.set(x, y - o.m.userData.bas + .0004, z + .012); o.zone.position.set(x, y + o.m.userData.demi[1], z); if (o.t === 0) o.m.position.copy(o.base); } } };
+}
+export function dresser(X) {
+  if (X.rayon.tous) return murDeSouliers(X); const { rayon, pieces, G, pose, noble, envS, places, z0 } = X;
   const mats = matieresSac(envS), mur = rayon.etal === 'mur', T = { l: 3.56, le: 1.14, h: .022, p: .27 };
   const ombre = (l, p) => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.filter = 'blur(12px)'; x.fillStyle = 'rgba(0,0,0,.42)'; x.fillRect(26, 26, 204, 76); const o = pose(new THREE.PlaneGeometry(l * 1.25, p * 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), G, [false, false]); o.renderOrder = 3; return o; };
   const halo = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'), d = x.createImageData(512, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 512; i++) { const u = Math.min(i, 511 - i) / 46, v = j / 127, a = Math.min(1, u) ** 1.6 * ((1 - v) ** 2.6 * .9 + .34 * Math.exp(-v * 16)), q = (j * 512 + i) * 4; d.data[q] = 255; d.data[q + 1] = 253; d.data[q + 2] = 250; d.data[q + 3] = a * 255; } x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .42 }); };

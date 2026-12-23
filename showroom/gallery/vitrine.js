@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { studio, matieres, modele as bijouOuLunettes } from './formes.js';
 import { modeleSac, matieresSac } from './formes-sacs.js';
 import { dresser } from './etal.js';
+import { charger } from './formes-souliers.js';
 import { nobles, bloc, enMetres } from './noble.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lisse = t => t * t * (3 - 2 * t), borne = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, vers = (a, b, l, dt) => b + (a - b) * Math.exp(-l * dt), rad = THREE.MathUtils.degToRad;
@@ -11,7 +12,7 @@ M.large = M.n * M.l + (M.n + 1) * M.joint; const cx = i => (i - (M.n - 1) / 2) *
 
 export async function creerVitrine(X) {
   const { rayon, pieces, toile, rendu, scene, cam, soleil, acier, aEclairer, objets, petit, reduit, zone, surChoix, surSurvol, surZoom, surTiroir, S } = X;
-  const et = rayon.etal, modele = et ? modeleSac : bijouOuLunettes, envS = studio(rendu), mats = et ? null : matieres(envS), T = new THREE.Group(); scene.add(T); objets.push({ groupe: T });
+  if (rayon.tous) await charger(pieces, rendu, petit); const et = rayon.etal, tous = !!rayon.tous, modele = et ? modeleSac : bijouOuLunettes, envS = studio(rendu), mats = et ? null : matieres(envS), T = new THREE.Group(); scene.add(T); objets.push({ groupe: T });
 
   /* ---------- la table ---------- */
   // ce que voit le petit miroir : la lumière des fenêtres, un mur clair, le sol au loin
@@ -86,7 +87,7 @@ export async function creerVitrine(X) {
      const m = D().miroir; m.getRenderTarget().setSize(Math.round(Math.min(900, l0 * .6)), Math.round(Math.min(900, l0 * .6) / cam.aspect)); const e = rendu.getPixelRatio(), W = Math.round(l0 * e), H = Math.round(h0 * e); rt.setSize(W, H); ra.setSize(W >> 2, H >> 2); rb.setSize(W >> 2, H >> 2); bouge = 4; };
   const libre = () => { const z = zone(); return { cx: (z.x0 + z.x1) / 2, cy: (z.y0 + z.y1) / 2, l: Math.max(80, z.x1 - z.x0), h: Math.max(80, z.y1 - z.y0) }; };
   const viser = (x, y, quoi) => { pt.set(x / l0 * 2 - 1, 1 - y / h0 * 2); ray.setFromCamera(pt, cam); return ray.intersectObjects(quoi, true)[0]; };
-  const quelle = (x, y) => (et ? viser(x, y, places.filter(o => o.c === vu[o.p.ref]).map(o => o.zone))?.object.userData.o || null : tir === null ? null : viser(x, y, tiroirs[tir].places.map(o => o.zone))?.object.userData.o || null), quelTiroir = (x, y) => { if (et) return null; const c = viser(x, y, [...cibles, ...(tir === null ? tiroirs[0].places.map(o => o.zone) : [])])?.object; return c ? c.userData.t ?? c.userData.o.i : null; };
+  const quelle = (x, y) => (et ? viser(x, y, places.filter(o => tous || o.c === vu[o.p.ref]).map(o => o.zone))?.object.userData.o || null : tir === null ? null : viser(x, y, tiroirs[tir].places.map(o => o.zone))?.object.userData.o || null), quelTiroir = (x, y) => { if (et) return null; const c = viser(x, y, [...cibles, ...(tir === null ? tiroirs[0].places.map(o => o.zone) : [])])?.object; return c ? c.userData.t ?? c.userData.o.i : null; };
   toile.addEventListener('pointerdown', e => { toile.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); depart = { x: e.offsetX, y: e.offsetY, bouge: false }; ecart = 0; toile.classList.add('tient'); });
   toile.addEventListener('pointermove', e => {
     const a = ptr.get(e.pointerId); if (!a) { if (choix) return; const s = quelle(e.offsetX, e.offsetY), q = s ? null : quelTiroir(e.offsetX, e.offsetY); if (s !== survol) { survol = s; surSurvol(s?.p || null, s?.c); } survolT = q; toile.classList.toggle('vise', !!s || q !== null); return; }
@@ -103,11 +104,11 @@ export async function creerVitrine(X) {
   toile.addEventListener('wheel', e => { e.preventDefault(); avancer(-e.deltaY * (e.deltaMode ? 20 : 1) * (e.ctrlKey ? 5 : 1) * .0014); }, { passive: false });
 
   /* ---------- image par image ---------- */
-  const TAN = Math.tan(rad(38) / 2) * 2, montre = { sac: [.13, -.40], bague: [.46, -.58], boucle: [.05, .30], bracelet: [.42, .62], lunettes: [.10, -.34] }, genre = p => (p.sac ? 'sac' : p.lunettes ? 'lunettes' : p.ref.startsWith('RG') ? 'bague' : p.ref.startsWith('ER') ? 'boucle' : 'bracelet');
+  const TAN = Math.tan(rad(38) / 2) * 2, montre = { sac: [.13, -.40], bague: [.46, -.58], boucle: [.05, .30], bracelet: [.42, .62], lunettes: [.10, -.34], soulier: [.08, -.34] }, genre = p => (p.soulier ? 'soulier' : p.sac ? 'sac' : p.lunettes ? 'lunettes' : p.ref.startsWith('RG') ? 'bague' : p.ref.startsWith('ER') ? 'boucle' : 'bracelet');
   for (const o of places) { const [rx, ry] = montre[genre(o.p)]; o.q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)); const d = o.m.userData.demi; o.l = d[0] * 2; o.h = d[1] * 2; }
   const pA = V(), pB = V(), pC = V(), cB = V(), cC = V(), E = V(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qC = new THREE.Quaternion(), qu = new THREE.Quaternion(), qv = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), mr = new THREE.Matrix4(), w = V(); let ox = 0, oy = 0, av = performance.now(), lents = 0, finesse = rendu.getPixelRatio();
   const enMain = i => (et ? E.set(0, 1.26, b.z0 - 2.0) : E.set(cx(i) * .5, 1.36, .56));
-  const couche = (o, n) => o.m.traverse(x => x.layers.set(n));
+  const couche = (o, n) => { o.m.traverse(x => x.layers.set(n)); if (o.m.userData.dos) o.m.userData.dos.visible = n === 1; };
   function image1(tps) {
     requestAnimationFrame(image1); if (arret || document.hidden) { av = tps; return; }
     const brut = (tps - av) / 1000, dt = Math.min(.05, brut), s = tps / 1000; av = tps; if (brut > .034 && brut < .4) { if (++lents > 50 && finesse > 1) { finesse = Math.max(1, finesse - .35); rendu.setPixelRatio(finesse); cadrer(); lents = 0; } } else lents = Math.max(0, lents - 1);
@@ -119,13 +120,13 @@ export async function creerVitrine(X) {
       if (vise) { if (!ptr.size) { o.ry += o.vy; o.vy *= Math.exp(-3.5 * dt); } } else if (o.t < .02) o.ry = o.rx = o.vy = 0; const e = lisse(o.t), air = o.t > .22; if (air !== o.air) { o.air = air; couche(o, air ? 1 : 0); } if (air) vole = true;
       // de la place au creux de la main : tout droit d'abord, puis vers soi
       enMain(o.i); w.copy(E); w.z -= o.G.position.z; w.x -= o.G.position.x; o.m.position.lerpVectors(o.base, w, e); o.m.position.y = mix(o.base.y, w.y, lisse(Math.min(1, o.t * 1.5))) + o.leve * (et ? .018 : .009) * (1 - e);
-      const auto = reduit || tps - main < 1800 ? 0 : Math.sin(s * .55) * (o.p.sac ? .34 : o.p.lunettes ? .20 : .5); o.auto = vers(o.auto || 0, vise ? auto : 0, 1.6, dt); qu.setFromEuler(eu.set(o.rx, o.ry + o.auto + (reduit || et ? 0 : (1 - e) * -2.4 * Math.sin(o.t * Math.PI)), 0)); qv.copy(qu).multiply(o.q1); o.m.quaternion.copy(o.q0).slerp(qv, e); o.m.scale.setScalar(.001 * mix(o.ech || 1, 1, e)); o.m.userData.plier?.(1 - lisse(borne((o.t - .30) / .6, 0, 1))); }
+      const auto = reduit || tps - main < 1800 ? 0 : Math.sin(s * .55) * (o.p.soulier ? .30 : o.p.sac ? .34 : o.p.lunettes ? .20 : .5); o.auto = vers(o.auto || 0, vise ? auto : 0, 1.6, dt); qu.setFromEuler(eu.set(o.rx, o.ry + o.auto + (reduit || et ? 0 : (1 - e) * -2.4 * Math.sin(o.t * Math.PI)), 0)); qv.copy(qu).multiply(o.q1); o.m.quaternion.copy(o.q0).slerp(qv, e); o.m.scale.setScalar(.001 * mix(o.ech || 1, 1, e)); o.m.userData.plier?.(1 - lisse(borne((o.t - .30) / .6, 0, 1))); }
     if (actif) bouge = 3;
 
     // caméra : la salle, puis au-dessus du tiroir, puis la pièce
     const z = libre(), o = choix || dernier, fA = fovSalle(); pA.set(v.x, 1.60, v.z); qA.setFromEuler(eu.set(v.tangage - .165, v.lacet, 0));
     const a = rad(l0 < 761 ? 66 : bijoux ? 56 : 61), dB = Math.max((dl + .05) / (TAN * z.l / h0), (dp * Math.sin(a) + .10) / (TAN * z.h / h0)) * pres; cB.set(tx, solY + .015, zf + M.course - .012 - dp / 2); pB.set(cB.x, cB.y + dB * Math.sin(a), cB.z + dB * Math.cos(a)); mr.lookAt(pB, cB, cam.up); qB.setFromRotationMatrix(mr);
-    const tour = Math.max(o.m.userData.prof, 0), g = o.p.sac ? (o.m.userData.plier ? 1.18 : 1.34) : o.p.lunettes ? (l0 < 761 ? 1.85 : 1.6) : 1.75, dC = (Math.max(o.h * g / (TAN * z.h / h0), o.l * g / (TAN * z.l / h0)) + tour * (o.p.lunettes ? .35 : o.p.sac ? .8 : 1)) * mix(1, .5, zoom); enMain(o.i); cC.copy(E); pC.set(E.x, E.y + dC * .16, E.z + dC * .987); mr.lookAt(pC, cC, cam.up); qC.setFromRotationMatrix(mr);
+    const tour = Math.max(o.m.userData.prof, 0), g = o.p.soulier ? 1.42 : o.p.sac ? (o.m.userData.plier ? 1.18 : 1.34) : o.p.lunettes ? (l0 < 761 ? 1.85 : 1.6) : 1.75, dC = (Math.max(o.h * g / (TAN * z.h / h0), o.l * g / (TAN * z.l / h0)) + tour * (o.p.lunettes ? .35 : o.p.sac ? .8 : 1)) * mix(1, .5, zoom); enMain(o.i); cC.copy(E); pC.set(E.x, E.y + dC * .16, E.z + dC * .987); mr.lookAt(pC, cC, cam.up); qC.setFromRotationMatrix(mr);
     const e1 = lisse(kT), e2 = lisse(kP); cam.position.lerpVectors(pA, pB, e1).lerp(pC, e2); cam.quaternion.slerpQuaternions(qA, qB, e1).slerp(qC, e2); cam.fov = mix(mix(fA, 38, e1), 38, e2); cam.near = mix(.05, .01, e2);
     const r = Math.max(e1, e2); ox = mix(vers(ox, l0 / 2 - z.cx, reduit ? 60 : 5, dt), ox, 0); oy = vers(oy, r > .5 ? h0 / 2 - z.cy : z.h > h0 * .95 ? h0 * (et ? .062 : .03) : Math.min(h0 / 2 - z.cy, h0 * (et ? .105 : .062)), reduit ? 60 : 5, dt); cam.setViewOffset(l0, h0, ox, oy, l0, h0);
     const lx = et ? 0 : mix(cx(0), tx, e1); if (Math.abs(lampe.target.position.x - lx) > 1e-4) bouge = Math.max(bouge, 2); et ? (lampe.position.set(mix(-.9, E.x - .9, e2), mix(3.3, E.y + 1.5, e2), mix(S.z0 + 3.3, E.z + 2.1, e2)), lampe.target.position.set(0, mix(etal.haut, E.y, e2), mix(S.z0 + .3, E.z, e2))) : (lampe.position.set(lx - .42, M.haut + 1.12, zf + .92), lampe.target.position.set(lx, solY, zf + .13)); lampe.intensity = (et ? mix(34, 26, e2) : bijoux ? 6.0 : 4.2) / D().pose * mix(1, .85, e1); soleil.intensity = D().plan.force * mix(mix(1, .45, e1), .30, e2); if (bouge > 0) { rendu.shadowMap.needsUpdate = true; bouge--; }
@@ -136,10 +137,10 @@ export async function creerVitrine(X) {
   }
   addEventListener('resize', cadrer); cadrer(); v.z = b.z + .9; if (!et) for (const o of places) o.m.visible = true; await rendu.compileAsync(scene, cam).catch(() => {}); requestAnimationFrame(t => { av = t; image1(t); });
 
-  const prendre = (ref, c) => { const o = ref ? places.find(x => x.p.ref === ref && x.c === c) : null; if (o === choix) return; if (et && o) { const a = places.find(x => x.p.ref === ref && x.c === vu[ref]); vu[ref] = c; if (a !== o) { for (const k of ['t', 'ry', 'rx', 'vy', 'auto', 'leve']) { o[k] = a[k]; } Object.assign(a, { t: 0, ry: 0, rx: 0, vy: 0, auto: 0, leve: 0, air: false }); couche(a, 0); a.m.visible = false; o.m.visible = true; o.m.position.copy(a.m.position); o.m.quaternion.copy(a.m.quaternion); a.m.position.copy(a.base); a.m.quaternion.copy(a.q0); a.m.userData.plier?.(1); } } if (survol) { survol = null; surSurvol(null); } toile.classList.remove('vise'); zoomBut = 0; choix = o; main = 0; if (o) { dernier = o; if (!et && tir !== o.i) { tir = o.i; surTiroir(o.i, true); } } bouge = 3; };
+  const prendre = (ref, c) => { const o = ref ? places.find(x => x.p.ref === ref && x.c === c) : null; if (o === choix) return; if (et && !tous && o) { const a = places.find(x => x.p.ref === ref && x.c === vu[ref]); vu[ref] = c; if (a !== o) { for (const k of ['t', 'ry', 'rx', 'vy', 'auto', 'leve']) { o[k] = a[k]; } Object.assign(a, { t: 0, ry: 0, rx: 0, vy: 0, auto: 0, leve: 0, air: false }); couche(a, 0); a.m.visible = false; o.m.visible = true; o.m.position.copy(a.m.position); o.m.quaternion.copy(a.m.quaternion); a.m.position.copy(a.base); a.m.quaternion.copy(a.q0); a.m.userData.plier?.(1); } } if (survol) { survol = null; surSurvol(null); } toile.classList.remove('vise'); zoomBut = 0; choix = o; main = 0; if (o) { dernier = o; if (!et && tir !== o.i) { tir = o.i; surTiroir(o.i, true); } } bouge = 3; };
   return {
     choisir: (ref, c = 0) => prendre(ref, c), teinter: (ref, c) => { if (choix?.p.ref === ref) prendre(ref, c); }, ouvrir(i) { tir = i; presBut = 1; survolT = null; bouge = 3; }, matiere(oui) { zoomBut = oui ? 1 : 0; }, langue,
-    ecran(ref) { const o = survol || places.find(x => x.p.ref === ref && (!et || x.c === vu[ref])); o.m.getWorldPosition(w); if (et) w.y -= o.h / 2 + .01; else { w.y -= .012; w.z += .02 + o.h * .35; } w.project(cam); return { x: (w.x + 1) / 2 * l0, y: (1 - w.y) / 2 * h0 + 6 }; },
+    ecran(ref) { const o = survol || (tous && choix?.p.ref === ref && choix) || places.find(x => x.p.ref === ref && (!et || x.c === vu[ref])); o.m.getWorldPosition(w); if (et) w.y -= o.h / 2 + .01; else { w.y -= .012; w.z += .02 + o.h * .35; } w.project(cam); return { x: (w.x + 1) / 2 * l0, y: (1 - w.y) / 2 * h0 + 6 }; },
     async decor(n) { if (n === D().nom) return; voile.width = toile.width; voile.height = toile.height; bouge = 1; cam.layers.set(0); rendu.render(scene, cam); voile.getContext('2d').drawImage(toile, 0, 0); voile.style.transition = 'none'; voile.style.opacity = 1; if (!voile.parentNode) toile.after(voile); try { if (!await X.poserDecor(n)) return; } catch (x) { voile.style.opacity = 0; throw x; } cadrer(); await rendu.compileAsync(scene, cam).catch(() => {}); bouge = 4; await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(f)))); voile.style.transition = reduit ? 'none' : 'opacity .9s cubic-bezier(.4,0,.2,1)'; voile.style.opacity = 0; },
     async habiller(x) { X.regler(x); if ('marque' in x) await X.lettres(); X.couleurs(); X.reflets(); bouge = 3; }, get nomDecor() { return D().nom; }, pause(x) { arret = x; }, cadrer,
     // photo d'une pièce seule, fond transparent : sert à fabriquer les images de la fiche et du bon (outils/photos.mjs)
