@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { studio, matieres, chargerBijoux, modele as bijouOuLunettes } from './formes.js';
 import { modeleSac, matieresSac, chargerSacs } from './formes-sacs.js';
-import { dresser } from './etal.js';
+import { dresser, chargerEtal } from './etal.js';
 import { charger } from './formes-souliers.js';
 import { nobles, bloc, enMetres } from './noble.js';
 
@@ -12,7 +12,7 @@ M.large = M.n * M.l + (M.n + 1) * M.joint; const cx = i => (i - (M.n - 1) / 2) *
 
 export async function creerVitrine(X) {
   const { rayon, pieces, toile, rendu, scene, cam, soleil, acier, aEclairer, objets, petit, reduit, zone, surChoix, surSurvol, surZoom, surTiroir, S } = X;
-  if (rayon.tous) await charger(pieces, rendu, petit); if (rayon.prefixe === 'bijou-') await chargerBijoux(); if (rayon.prefixe === 'sac-') await chargerSacs(); const et = rayon.etal, tous = !!rayon.tous, modele = et ? modeleSac : bijouOuLunettes, envS = studio(rendu), mats = et ? null : matieres(envS), T = new THREE.Group(); scene.add(T); objets.push({ groupe: T });
+  if (rayon.tous) await charger(pieces, rendu, petit); if (rayon.prefixe === 'bijou-') await chargerBijoux(); if (rayon.prefixe === 'sac-') await Promise.all([chargerSacs(), chargerEtal()]); const et = rayon.etal, tous = !!rayon.tous, modele = et ? modeleSac : bijouOuLunettes, envS = studio(rendu), mats = et ? null : matieres(envS), T = new THREE.Group(); scene.add(T); objets.push({ groupe: T });
 
   /* ---------- la table ---------- */
   // ce que voit le petit miroir : la lumière des fenêtres, un mur clair, le sol au loin
@@ -64,7 +64,7 @@ export async function creerVitrine(X) {
     G.traverse(o => { if (o.isMesh && !o.onBeforeShadow.fin) ombreFine(o); }); // l'ombre large du soleil raye les petits volumes : la table seule la porte
     const face = new THREE.Mesh(boite(M.l, M.h, .05, 0, y0 + M.h / 2, zf + .015), new THREE.MeshBasicMaterial({ visible: false })); face.userData.t = i; G.add(face); cibles.push(face); tiroirs.push({ G, i, x, etiq: t, ouvre: 0, survol: 0, places: places.filter(o => o.i === i) });
   });
-  const etal = et ? dresser({ rayon, pieces, G: T, pose, noble, envS, places, z0: S.z0 }) : null;
+  const etal = et ? dresser({ rayon, pieces, G: T, pose, noble, envS, places, z0: S.z0, eclaire }) : null;
   const vu = {}; if (et) pieces.forEach(p => { vu[p.ref] = 0; });
   const langue = n => tiroirs.forEach((t, i) => ecrire(t.etiq, rayon.tiroirs[i].nom[n])); langue(X.langue);
 
