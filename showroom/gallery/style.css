@@ -45,3 +45,4 @@ input,select,textarea{border:1px solid #8b8b8b;border-radius:0;background:#fff;p
 @media print{body{overflow:visible;background:#fff}#toile,header,#bas,#fiche,#liste,#charge,.ftete,.ajl,.tot button,.etapes,.livt .lien,.mv{display:none!important}#feuille{position:static;overflow:visible;padding:0}.liv{background:none;padding:12px 0;break-inside:avoid}input,textarea{border-color:#bbb}#feuille h2{font-size:44px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .vig>span{position:relative;display:block}.vig>span>b{position:absolute;inset:0;opacity:.84;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}
+.droits{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:26px;font-size:14px}.droits a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:4px}.piedr .droits{margin:4px 0 -12px}@media print{.droits{display:none!important}}

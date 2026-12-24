@@ -85,6 +85,8 @@ function choisir(ref, foyer = true) {
 // tiroirs : déjà = la salle l'a ouvert elle-même (pièce choisie dans la liste ou par « Suivant »)
 function tiroir(i, deja) { if (!R || ET) return; e.tir = i; if (!deja) salle?.ouvrir(i); document.body.classList.toggle('tire', i !== null); barre(); if (i !== null && !deja) { dire(R.tiroirs[i].nom[n()]); } }
 
+/* ---------- mentions légales : obligatoires sur toutes les pages du site ---------- */
+const droits = () => fr() ? '<p class="droits"><a href="/fr/mentions-legales/">Mentions légales</a> <a href="/fr/cookies/">Vie privée</a></p>' : '<p class="droits"><a href="/legal/">Legal notice</a> <a href="/cookies/">Privacy</a></p>';
 /* ---------- à l'image de la marque ---------- */
 const adresse = boutique => { const u = new URL(location.pathname, location.origin), p = u.searchParams; p.set('brand', MARQUE); p.set('room', style.lieu); if (R) p.set('range', RAYON); if (style.mur) p.set('wall', style.mur.slice(1)); if (style.encre) p.set('ink', style.encre.slice(1)); p.set('lang', e.langue); if (boutique) p.set('view', 'store'); return u; };
 function reglages() {
@@ -93,7 +95,7 @@ function reglages() {
     <label for="r-nom">${t('nomM')}</label><input id="r-nom" maxlength="28" value="${h(MARQUE)}" autocomplete="off" spellcheck="false">
     <h3>${fr() ? 'Vos pièces' : 'Your pieces'}</h3><div class="rayons">${[['', 'Clothes', 'Vêtements'], ['footwear', 'Footwear', 'Footwear'], ['jewellery', 'Jewellery', 'Bijoux'], ['eyewear', 'Eyewear', 'Lunettes'], ['bags', 'Bags', 'Sacs']].map(x => `<button data-range="${x[0]}" aria-pressed="${x[0] === (RAYON || '')}">${x[1 + n()]}</button>`).join('')}</div>
     <h3>${t('lieu')}</h3><div class="lieux">${LIEUX.filter(l => l !== 'galerie' || style.lieu === l).map(l => `<button data-lieu="${l}" aria-pressed="${l === style.lieu}"><img src="decors/vignette-${l}.webp" alt="" width="240" height="150">${t('lieux')[l]}</button>`).join('')}</div>
-    <div class="piedr"><button class="plein" data-copier>${t('lien')}</button><p id="lien" role="status"></p></div>`;
+    <div class="piedr"><button class="plein" data-copier>${t('lien')}</button><p id="lien" role="status"></p>${droits()}</div>`;
 }
 const memoriser = () => { history.replaceState(null, '', adresse()); };
 async function changer(x) {
@@ -108,7 +110,7 @@ const planche = () => { const m = new Map(); for (const l of e.liv) for (const [
 function feuille() {
   const s = somme(), ok = s.ht >= SAISON.minimum, f = $('#feuille'), c = e.cde, x = TP[e.langue]; if (!ok) c.etape = c.vu = 0;
   if (c.etape) { const [titre, intro, dedans] = corps(c, { x, h, marque: MARQUE, boutique: BOUTIQUE.nom, euro, jour, liv: e.liv, compte, nb, date: heure });
-    f.innerHTML = `<div class="ftete"><button class="lien" data-ferme>${t('fermer')}</button><span><button class="lien" data-csv><span class="long">${t('csv')}</span><span class="bref">Excel</span></button><button class="lien" data-imprimer>${t('imprimer')}</button></span></div>${c.etape < 4 ? nav(c, x, ok) : ''}<h2 tabindex="-1">${titre}</h2><p class="intro">${intro}</p><div class="fin pas"><div class="pasc">${dedans}</div><div class="tot" id="tot">${total(s, ok)}</div></div>`; return; }
+    f.innerHTML = `<div class="ftete"><button class="lien" data-ferme>${t('fermer')}</button><span><button class="lien" data-csv><span class="long">${t('csv')}</span><span class="bref">Excel</span></button><button class="lien" data-imprimer>${t('imprimer')}</button></span></div>${c.etape < 4 ? nav(c, x, ok) : ''}<h2 tabindex="-1">${titre}</h2><p class="intro">${intro}</p><div class="fin pas"><div class="pasc">${dedans}</div><div class="tot" id="tot">${total(s, ok)}</div></div>${droits()}`; return; }
   f.innerHTML = `<div class="ftete"><button class="lien" data-ferme>${t('fermer')}</button><span><button class="lien" data-csv ${s.q ? '' : 'disabled'}><span class="long">${t('csv')}</span><span class="bref">Excel</span></button><button class="lien" data-imprimer>${t('imprimer')}</button></span></div>${nav(c, x, ok)}
     <h2 tabindex="-1">${h(MARQUE)}</h2><p class="intro">${t('feuille')}, ${SAISON[e.langue]}. ${t('cloture')} ${jour(SAISON.cloture)}. ${t('fenetre')} ${jour(SAISON.debut, true)} ${t('et')} ${jour(SAISON.fin)}.</p>
     <p class="adr"><strong>${h(BOUTIQUE.nom)}</strong><br>${h(BOUTIQUE.adresse)}</p>
@@ -120,7 +122,7 @@ function feuille() {
     ${e.liv.length < SAISON.livraisons ? `<p class="ajl"><button class="contour" data-plus>${t('ajouter')}</button> <span>${t('une')}</span></p>` : ''}
     ${e.echant.size ? `<h3>${t('echantillons')}</h3><p class="ech">${[...e.echant].map(r => `${h(P(r).nom[n()])}, ${h(P(r).compo[n()])}`).join('<br>')}</p>` : ''}
     <div class="fin"><div><label for="f-bon">${t('bon')}</label><input id="f-bon" maxlength="40" value="${h(e.bon)}" autocomplete="off"><label for="f-note">${t('note')}</label><textarea id="f-note" rows="3" maxlength="400">${h(e.note)}</textarea></div>
-    <div class="tot" id="tot">${total(s, ok)}</div></div>`;
+    <div class="tot" id="tot">${total(s, ok)}</div></div>${droits()}`;
 }
 const heure = d => `${TP[e.langue].le} ${new Intl.DateTimeFormat(fr() ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(d)} ${TP[e.langue].a} ${new Intl.DateTimeFormat(fr() ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }).format(d)}`;
 const total = (s, ok = s.ht >= SAISON.minimum) => { const c = e.cde, x = TP[e.langue], k = c.etape; return `<p class="gros">${euro(s.ht)} <span>${t('ht')}</span></p><p>${nb(s.q)}. ${t('valeur')} ${euro(s.pub)}.</p>${k ? '' : `<p>${t('min')} ${euro(SAISON.minimum)}, ${ok ? t('atteint') : `${t('manque')} ${euro(SAISON.minimum - s.ht)}`}.</p>`}<div class="suite">${k < 4 ? `<button class="plein" data-suite ${pret(c, ok) ? '' : 'disabled'}>${x.suite[k]}</button>` : `<button class="plein" data-ferme>${t('fermer')}</button>`}${k && k < 4 ? `<button class="lien" data-etape="${k - 1}">${x.avant}</button>` : ''}</div>${s.q && !k ? `<button class="lien" data-vider>${t('vider')}</button>` : ''}`; };

@@ -72,7 +72,7 @@
 
   const porte = () => `${entete()}<main class="porte"><h1>${t('titre')}</h1><form id="porte" novalidate>
     <label for="code">${t('code')}</label><div class="rang"><input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" ${e.message ? 'aria-invalid="true" aria-describedby="err"' : ''}><button class="plein">${t('entrer')}</button></div>
-    ${e.message ? `<p id="err" class="erreur" role="alert">${h(e.message)}</p>` : ''}<p class="gris">${t('aide')}<br>${t('essai')}</p></form></main>`;
+    ${e.message ? `<p id="err" class="erreur" role="alert">${h(e.message)}</p>` : ''}<p class="gris">${t('aide')}<br>${t('essai')}</p></form><p class="gris"><a href="${e.langue === 'fr' ? '/fr/mentions-legales/' : '/legal/'}">${e.langue === 'fr' ? 'Mentions légales' : 'Legal notice'}</a>. <a href="${e.langue === 'fr' ? '/fr/cookies/' : '/cookies/'}">${e.langue === 'fr' ? 'Vie privée' : 'Privacy'}</a>.</p></main>`;
 
   const carte = p => `<article class="carte" aria-labelledby="n-${p.ref}"><img src="img/${p.img}.webp" alt="${h(nomP(p))}, ${h(p.coloris[0][0])}" width="880" height="1100" loading="lazy">
     <div class="tete"><h3 id="n-${p.ref}">${h(nomP(p))}</h3><span class="gris">${p.ref}</span></div>
