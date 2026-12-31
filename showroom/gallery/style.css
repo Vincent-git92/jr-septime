@@ -46,3 +46,5 @@ input,select,textarea{border:1px solid #8b8b8b;border-radius:0;background:#fff;p
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .vig>span{position:relative;display:block}.vig>span>b{position:absolute;inset:0;opacity:.84;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}
 .droits{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:26px;font-size:14px}.droits a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:4px}.piedr .droits{margin:4px 0 -12px}@media print{.droits{display:none!important}}
+/* la porte vers JR SEPTIME, 31/12/2026 */
+.piedr .paire{display:grid;grid-template-columns:1fr 1fr;gap:8px}.piedr .paire>*{padding:0 8px}a.plein,a.lien{display:inline-flex;align-items:center;justify-content:center;color:inherit}a.plein{color:#fff;text-decoration:none}.tot a.lien{margin-top:16px}@media print{.tot a{display:none!important}}
